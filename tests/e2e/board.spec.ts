@@ -25,6 +25,19 @@ test('a guest draws, comes back later and finds everything', async ({ page }) =>
   await expect(page.locator(`a[href="${new URL(address).pathname}"]`).first()).toBeVisible();
 });
 
+test('the paper is white on a dark device until somebody chooses otherwise', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const theme = page.locator('html');
+  await page.goto('/');
+  await expect(theme).toHaveAttribute('data-theme', 'light');
+  const papers = page.getByRole('radiogroup', { name: 'الورق' });
+  await expect(papers.getByRole('radio', { name: 'ورق أبيض' })).toBeChecked();
+  await papers.locator('label', { has: page.getByRole('radio', { name: 'مثل الجهاز' }) }).click();
+  await expect(theme).toHaveAttribute('data-theme', 'dark');
+  await page.goto('/boards');
+  await expect(theme).toHaveAttribute('data-theme', 'dark');
+});
+
 test('one undo takes back a box together with its title', async ({ page }) => {
   await newBoard(page);
   await expect(undo(page)).toBeDisabled();

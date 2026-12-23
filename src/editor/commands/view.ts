@@ -34,10 +34,10 @@ export function zoomTo(editor: Editor, zoom: number) {
 const zoomBy = (factor: number) => (editor: Editor) => zoomTo(editor, editor.getState().camera.z * factor);
 
 export const THEMES: { value: ThemeChoice; name: Bi }[] = [
-  { value: 'system', name: { ar: 'تلقائي', en: 'Automatic' } },
   { value: 'light', name: { ar: 'فاتح', en: 'Light' } },
   { value: 'dark', name: { ar: 'داكن', en: 'Dark' } },
   { value: 'chalk', name: { ar: 'سبورة', en: 'Chalkboard' } },
+  { value: 'system', name: { ar: 'تلقائي', en: 'Automatic' } },
 ];
 
 export const PAPERS: { value: Paper; name: Bi }[] = [

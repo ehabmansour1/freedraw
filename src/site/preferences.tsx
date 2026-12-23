@@ -30,10 +30,10 @@ export function useSwitchLang(): (lang: Lang) => void {
 export function useThemes(): readonly { value: ThemeChoice; label: string; icon: React.ReactNode }[] {
   const { t } = useI18n();
   return [
-    { value: 'system', label: t('مثل الجهاز', 'Same as the device'), icon: <MonitorCog /> },
     { value: 'light', label: t('ورق أبيض', 'White paper'), icon: <Sun /> },
     { value: 'dark', label: t('ورق داكن', 'Dark paper'), icon: <Moon /> },
     { value: 'chalk', label: t('سبورة خضراء', 'Green chalkboard'), icon: <Presentation /> },
+    { value: 'system', label: t('مثل الجهاز', 'Same as the device'), icon: <MonitorCog /> },
   ];
 }
 

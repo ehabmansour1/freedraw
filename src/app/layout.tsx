@@ -17,10 +17,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#1b1c1f' },
-  ],
+  // Light is the default on every device; lib/theme.ts follows the theme somebody chose.
+  themeColor: '#ffffff',
   viewportFit: 'cover',
   interactiveWidget: 'overlays-content',
 };
@@ -34,8 +32,8 @@ const BOOT = `(function(){var d=document.documentElement;try{
 var en=location.pathname==='/en',l=en||localStorage.getItem('lang')==='en'?'en':'ar';
 d.lang=l;d.dir=l==='ar'?'rtl':'ltr';if(l==='en'&&!en)d.dataset.pendingLang='';
 var t=localStorage.getItem('theme');
-if(!t||t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
-d.dataset.theme=t}catch(e){}})()`;
+if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+d.dataset.theme=t||'light'}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

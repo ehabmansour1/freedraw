@@ -7,16 +7,18 @@ import type { Theme } from '@/engine/types';
 export type ThemeChoice = 'system' | Theme;
 
 const KEY = 'theme';
-const CHOICES: readonly string[] = ['system', 'light', 'dark', 'chalk'];
+const CHOICES: readonly string[] = ['light', 'dark', 'chalk', 'system'];
+/** White paper for everybody, also on a dark device, until they choose something else. */
+const DEFAULT = 'light';
 const listeners = new Set<() => void>();
 
-/** Same rule as the boot script in app/layout.tsx: no stored value means system. */
+/** Same rule as the boot script in app/layout.tsx: no stored value means light. */
 function choice(): ThemeChoice {
   try {
     const stored = localStorage.getItem(KEY);
-    return stored && CHOICES.includes(stored) ? (stored as ThemeChoice) : 'system';
+    return stored && CHOICES.includes(stored) ? (stored as ThemeChoice) : DEFAULT;
   } catch {
-    return 'system';
+    return DEFAULT;
   }
 }
 
@@ -62,14 +64,14 @@ export function setTheme(next: ThemeChoice) {
   try {
     localStorage.setItem(KEY, next);
   } catch {
-    /* private mode: nothing to remember, the system theme stays */
+    /* private mode: nothing to remember, the paper stays white */
   }
   sync();
 }
 
 /** `theme` is what is on screen, `choice` is what the person picked. */
 export function useTheme(): { theme: Theme; choice: ThemeChoice; setTheme: (next: ThemeChoice) => void } {
-  const theme = useSyncExternalStore<Theme>(subscribe, resolved, () => 'light');
-  const picked = useSyncExternalStore<ThemeChoice>(subscribe, choice, () => 'system');
+  const theme = useSyncExternalStore<Theme>(subscribe, resolved, () => DEFAULT);
+  const picked = useSyncExternalStore<ThemeChoice>(subscribe, choice, () => DEFAULT);
   return { theme, choice: picked, setTheme };
 }
