@@ -1,0 +1,38 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.screen {
+  flex: 1;
+  inline-size: 100%;
+  min-block-size: 0;
+  border-radius: var(--r-island);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.play {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.scrubber {
+  flex: 1 1 240px;
+}
+
+@media (max-width: 640px) {
+  .scrubber {
+    flex-basis: calc(100% - 80px);
+  }
+}

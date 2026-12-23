@@ -1,0 +1,46 @@
+.box {
+  position: relative;
+  /* Keeps the drawing behind the content and above the background. */
+  isolation: isolate;
+  background: var(--paper);
+  /* Until the box is measured, so the page does not jump or look empty. */
+  border: 1.8px solid var(--ink);
+  border-radius: 3px;
+}
+
+.round {
+  border-radius: 18px;
+}
+
+.ellipse {
+  border-radius: 50%;
+}
+
+.drawn {
+  border-color: transparent;
+  background-clip: padding-box;
+}
+
+.speech.drawn {
+  background: none;
+}
+
+.lines {
+  position: absolute;
+  inset: -1.8px;
+  z-index: -1;
+  inline-size: calc(100% + 3.6px);
+  block-size: calc(100% + 3.6px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Paper-coloured outline that keeps text readable over pencil lines. */
+.patterned {
+  text-shadow:
+    0 0 3px var(--paper),
+    0 0 3px var(--paper),
+    0 0 4px var(--paper),
+    0 0 5px var(--paper),
+    0 0 6px var(--paper);
+}

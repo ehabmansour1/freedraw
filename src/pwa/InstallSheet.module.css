@@ -1,0 +1,49 @@
+.steps {
+  display: grid;
+  gap: 18px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  font: 700 18px/1 var(--font-ui);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 17px/1.5 var(--font-ui);
+}
+
+.title svg {
+  flex: none;
+  inline-size: 21px;
+  block-size: 21px;
+  color: var(--accent);
+}
+
+.hint {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.note {
+  margin-block-start: 18px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 15px;
+}

@@ -1,0 +1,47 @@
+.mark {
+  flex: none;
+  /* The last stroke of the letter may touch the edge. */
+  overflow: visible;
+}
+
+.paper {
+  fill: var(--paper);
+}
+
+.dots,
+.frame {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dots {
+  stroke: var(--field);
+  stroke-width: 4;
+}
+
+.frame {
+  stroke: var(--ink);
+  stroke-width: 4.4;
+}
+
+.letter {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--ink);
+}
+
+.name {
+  font: 700 0.86em/1.2 var(--font-hand);
+  /* Patrick Hand has no bold; a faked one looks smudged. */
+  font-synthesis-weight: none;
+  white-space: nowrap;
+}

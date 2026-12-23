@@ -1,0 +1,135 @@
+.body {
+  display: grid;
+  gap: 14px;
+  padding: 8px 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.picker {
+  display: grid;
+  gap: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+
+.cell {
+  aspect-ratio: 1.35;
+  min-inline-size: 0;
+  padding: 0;
+  border: 1.5px solid var(--field);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* The first row of a new table is its header. */
+.on.head {
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+.size {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  color: var(--text-2);
+}
+
+.size b {
+  display: inline-block;
+  min-inline-size: 1.2em;
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: grid;
+  gap: 4px;
+  inline-size: 100%;
+  padding: 6px 6px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-island);
+  background: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+.picture {
+  display: block;
+  block-size: 82px;
+}
+
+.heading {
+  padding: 0 6px 2px;
+  color: var(--text-2);
+  font: 400 14px/1.6 var(--font-ui);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 38px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.row svg {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--text-2);
+}
+
+.more {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+@media (hover: hover) {
+  .tile:hover,
+  .row:hover {
+    background: var(--hover);
+  }
+}
+
+@media (pointer: coarse) {
+  .row {
+    min-block-size: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid {
+    inline-size: min(100%, 360px);
+    margin-inline: auto;
+  }
+
+  .cell {
+    aspect-ratio: 1.1;
+  }
+}

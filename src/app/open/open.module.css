@@ -1,0 +1,10 @@
+/* The whole page takes the file, so the whole page says so. */
+.over::after {
+  position: fixed;
+  inset: 10px;
+  border: 2.5px dashed var(--accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent), transparent 92%);
+  pointer-events: none;
+  content: '';
+}

@@ -1,0 +1,130 @@
+.bottom {
+  position: absolute;
+  z-index: 11;
+  inset-block-end: calc(8px + env(safe-area-inset-bottom, 0px));
+  inset-inline: 8px;
+  display: grid;
+  gap: 8px;
+  /* The gaps belong to the board. */
+  pointer-events: none;
+}
+
+.bottom > *,
+.above > * {
+  pointer-events: auto;
+}
+
+.above {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-inline-size: 0;
+  pointer-events: none;
+}
+
+.undo,
+.chip {
+  flex: none;
+  gap: 0;
+  padding: 3px;
+}
+
+.options {
+  gap: 1px;
+  min-inline-size: 0;
+  margin-inline: auto;
+  padding: 3px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.options::-webkit-scrollbar {
+  display: none;
+}
+
+.tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 46px;
+  block-size: 42px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+}
+
+.tile[aria-pressed='true'] {
+  background: var(--active);
+}
+
+.tools {
+  justify-content: space-between;
+  gap: 1px;
+  padding: 4px;
+}
+
+.tools > * {
+  flex: 1 1 40px;
+  min-inline-size: 0;
+}
+
+.dot {
+  inline-size: 24px;
+  block-size: 24px;
+  border: 5px solid var(--ink-now);
+  border-radius: 50%;
+  background: var(--fill-now);
+  box-shadow: 0 0 0 1px var(--field);
+}
+
+.sheet {
+  position: absolute;
+  z-index: 20;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  max-block-size: min(54%, 460px);
+  padding: 0;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  border-radius: 14px 14px 0 0;
+  box-shadow: var(--shadow-up);
+  animation: up 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 6px 0;
+  padding-inline: 16px 8px;
+}
+
+.sheet h2 {
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 16px 16px;
+}
+
+@keyframes up {
+  from {
+    translate: 0 40px;
+    opacity: 0.4;
+  }
+}

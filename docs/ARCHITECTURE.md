@@ -1,0 +1,213 @@
+# freedraw architecture
+
+Arabic-first hand-drawn whiteboard: Next.js 16 (App Router), React 19, a custom
+Canvas2D engine, Better Auth, Drizzle on libSQL (Turso in production, a local
+file in development and CI), IndexedDB for offline work, installable PWA.
+
+## Rules that hold everywhere
+
+1. **Arabic first.** Arabic is the default language and the layout is RTL.
+   English is a full second language. Use CSS logical properties
+   (`inset-inline-start`, `margin-inline`, `text-align: start`), never left or
+   right, except for canvas coordinates.
+2. **Strings are written inline in both languages**: `t('حفظ', 'Save')`, from
+   `useI18n()`. There is no dictionary file. Arabic copy is natural, short
+   Modern Standard Arabic, written first, not translated word by word.
+3. **Spaces.** Elements are stored in BASE space. The editor, tools and UI use
+   VIEW space only, through `els()`, `getEl()`, `selected()` and the store
+   actions (`src/editor/store.ts`). Switching the board language is view state:
+   it never writes elements.
+4. **One renderer.** `opsFor()` turns an element into `Op[]`. Canvas, SVG, PNG,
+   PDF, thumbnails and the exported HTML all draw those ops. Never draw an
+   element any other way.
+5. **Arabic text.** Never split a word over several draw calls, never set letter
+   spacing, set `ctx.direction` on every draw, isolate Latin and number runs
+   (LRI/PDI) inside Arabic lines, pad boxes by the real glyph bounds.
+6. **Shortcuts use `event.code`**, so they work with an Arabic keyboard layout,
+   and are ignored while typing or composing.
+7. **Nothing is lost.** Every change reaches IndexedDB before the network.
+8. **Untrusted input.** Boards come from other people. Validate on the server
+   with zod, allow only http(s)/mailto links, never inject strings as HTML.
+9. No real company, person or client names in templates, tests or docs.
+10. TypeScript strict, no `any`, no dead code, small files with one purpose.
+    Comments explain why, not what. ESLint and `tsc --noEmit` must stay clean.
+
+## Look
+
+Taken from the hand-drawn process map the project grew from: white dotted paper,
+wobbly double strokes, slanted hachure fills, slightly tilted notes, white
+floating *islands* (radius 10, `0 1px 5px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.05)`),
+Open Color pastels. Ink `#1e1e1e`, active `#e7f5ff` on `#1864ab`, hover `#f1f3f5`.
+Headings: Aref Ruqaa (Arabic) with Patrick Hand (Latin). Interface and body: Tajawal.
+Tokens live in `src/app/globals.css`; components use CSS modules and tokens only.
+
+## Modules
+
+### `src/engine` (pure TypeScript, no React)
+
+| File | Exports |
+|---|---|
+| `types.ts`, `theme.ts`, `mirror.ts` | the model, colours, mirroring (done, do not change without need) |
+| `sketch.ts` | `rng(seed)`, `segment`, `polygon`, `ellipse`, `curve`, `hachure`, `crossHatch`, `dots`, `arrowHead`; all return SVG path strings |
+| `text.ts` | `fontStack(font, lang)`, `textDir(s, lang): 'rtl'\|'ltr'`, `isolate(line, dir)`, `layoutText(s, {font, size, maxWidth?, lang, weight?}): {lines: {s, w}[], w, h, lineH, dir, ascent}`, `loadFonts(): Promise<void>`, `fontsVersion()`, `normalizeSearch(s)` |
+| `connect.ts` | `resolveLine(line, resolve): LineGeom` (`{a, b, d, points: Pt[], label: Pt, ta: Pt, tb: Pt}` in world units), `bakeLine(line, resolve): LineEl`, `bindingAt(el, pt): Binding`, `portPoints(el): Pt[]` |
+| `geometry.ts` | `elBox(el, resolve?)`, `boundsOf(els, resolve?)`, `outline(el): Pt[]`, `hitEl(el, pt, tol, resolve?)`, `rotate(pt, c, a)`, `boxHit`, `boxContains`, `unionBox`, `center` |
+| `render.ts` | `RenderCtx = {lang, theme, statusNames, resolve(id), all(): El[]}`, `opsFor(el, ctx): Op[]` (cached), `measureEl(el, lang): {w, h}` minimum size for its text |
+| `canvas.ts` | `paintPaper(ctx, …)`, `paintOps(ctx, ops, images)`, `paintScene(ctx, {els, camera, viewport, dpr, rctx, paper, images, skip?})`, `ImageCache` |
+| `svg.ts` | `opsToSvg(ops, files)`, `sceneToSvg(scene, {lang, theme, box?, padding?, paper?, background?, fonts?: 'embed'\|'link'\|'none'}): Promise<string>` |
+| `simplify.ts` | stroke smoothing, `recognize(pts): recognised shape or line, or null` |
+
+`resolve` is `(id: string) => El | undefined` in the same space as the elements.
+A line stores bindings; its real ends are computed while drawing, so moving a box
+never writes its arrows. `bakeLine` fixes them in place when a target goes away.
+
+Text direction: an `ar` field is RTL and an `en` field is LTR, unless the text has
+no strong character of that script, in which case its own script decides.
+
+### `src/editor`
+
+| Path | Purpose |
+|---|---|
+| `store.ts` | state and actions (done) |
+| `context.tsx` | `EditorProvider`, `useEditor(selector)`, `useEditorApi()` |
+| `Canvas.tsx` | scene canvas + overlay canvas, pointer pipeline, pan and zoom |
+| `tools/*` | one file per tool, all implementing `ToolHandler` in `tools/types.ts` |
+| `TextEditor.tsx` | textarea over the canvas |
+| `commands.ts` | `COMMANDS: Command[]`: every action with id, bilingual title, keywords, shortcut, `run(editor, env)`, `enabled?`. Menus, palette, context menu and keyboard all use this list |
+| `keyboard.ts`, `clipboard.ts`, `snap.ts` | |
+| `ui/*` | toolbar, style panel, menus, palette, search, minimap, presentation, dialogs |
+| `Editor.tsx` | the whole editor: `<Editor editor={Editor} readOnly? embed? env={EditorEnv} />` |
+
+`EditorEnv` (in `env.ts`) is what the host page provides: `boardId`, `role`,
+`shareToken?`, `user?`, `home(): void`, `openShare?()`, `openHistory?()`, `duplicate?()`.
+
+### Other folders
+
+| Path | Purpose |
+|---|---|
+| `src/components` | UI kit: `Island`, `IconButton`, `Button`, `Dialog`, `Menu`, `Popover`, `Segmented`, `Switch`, `Field`, `Tooltip`, `toast()`, `Logo`, `Sketch` (renders engine ops as inline SVG in a page) |
+| `src/i18n` | `I18nProvider`, `useI18n(): {lang, dir, t, setLang}`, `formatDate`, `formatAgo` |
+| `src/export` | `exportPng`, `exportSvg`, `exportPdf`, `exportHtml`, `exportFile`, `copyPng`, `shareImage`, `recordVideo`, `importAny(File)` |
+| `src/diagram` | `parseDiagram(text)`, `layoutDiagram(...)`: Arabic or English text to a flowchart |
+| `src/templates` | `TEMPLATES: Template[]` with bilingual names and `build(): Scene` |
+| `src/sync` | IndexedDB, outbox, sync loop, board list |
+| `src/server` | database, auth, access checks, validation |
+
+## Contracts between editor, interface and storage
+
+### `src/editor/actions.ts`
+
+Plain functions that change a board through the store; commands, menus, gestures
+and tests call them. All take the `Editor` first and work on the selection unless
+ids are given. Each is one undo step.
+
+`duplicate(editor, by?: Pt)`, `group`, `ungroup`, `align(editor, 'start' | 'center' | 'end' | 'top' | 'middle' | 'bottom')`,
+`distribute(editor, 'x' | 'y')`, `tidy(editor)` (even grid), `nudge(editor, dx, dy)`, `toggleLock`,
+`selectAll`, `expandGroups(editor, ids)`, `quickConnect(editor, 'left' | 'right' | 'up' | 'down')` (new connected node),
+`wrapInFrame`, `insertScene(editor, scene, at?: Pt)` (new ids, keeps bindings, selects it), `insertEls`,
+`makeEl(editor, type, box, extra?)` (element from the current brush), `setStatus(editor, status | null)`,
+`setStyle(editor, patch)` (selection, or the brush when nothing is selected), `fitAll`, `fitWidth`, `fitSelection`,
+`goTo(editor, id)`, `addImage(editor, blob, at?)`, `copy`, `cut`, `paste`, `pasteText`, `contentBox(editor): Box | null`,
+`frames(editor): FrameEl[]` (slides in reading order: top to bottom, then from the start side).
+
+### `src/editor/panels.ts`
+
+`usePanels`: which panel is open. Commands call `usePanels.getState().show('export')`.
+
+### `src/sync`
+
+```ts
+// boards.ts: local first, merged with the account when signed in and online
+interface BoardItem { id; title; count; updatedAt; createdAt; starred; trashedAt: number | null;
+  shareMode: 'off' | 'view' | 'edit'; shareToken: string | null; thumb: string | null; // object or data URL
+  place: 'device' | 'account'; pending: boolean }
+useBoards(o: {view: 'all' | 'starred' | 'trash'; q: string}): {items: BoardItem[]; loading: boolean; error: boolean}
+createBoard(o?: {title?; lang?: Lang; scene?: Scene}): Promise<string>   // returns the id
+renameBoard(id, title), starBoard(id, on), trashBoard(id), restoreBoard(id), deleteBoard(id), duplicateBoard(id): Promise<string>
+loadScene(id): Promise<Scene | null>
+exportAll(): Promise<Blob>        // every board in one zip or JSON file
+claimDeviceBoards(): Promise<number>   // after signing in: uploads guest boards
+forgetAccountBoards(): Promise<void>   // after signing out: removes synced copies from this device
+
+// session.ts
+attachSync(editor, {boardId, shareToken?, user?}): Promise<SyncHandle>  // loads from IndexedDB, then the network
+interface SyncHandle { role; detach(): Promise<void>; flush(): Promise<void>; sendCursor(p: Pt | null): void }
+```
+
+## Routes
+
+| Route | Page |
+|---|---|
+| `/`, `/en` | landing page, a real board you can draw on |
+| `/login` | sign in and sign up on one screen |
+| `/boards` | my boards |
+| `/new?template=` | creates a board and opens it; works without an account |
+| `/d/[id]` | editor. Rewritten to the static page `/draw`, which reads the id from the address, so one cached shell opens every board offline |
+| `/s/[token]` | shared board with its own link preview |
+| `/embed/[token]` | read-only board for iframes |
+| `/open` | opens a `.freedraw` file from the operating system |
+| `/account` | name, passkeys, password, export, delete account |
+
+## Server API
+
+JSON. Errors are `{error: code}` with a proper status. A session cookie or an
+`x-share-token` header gives access. Roles: `owner`, `edit`, `view`.
+
+| Request | Body → response |
+|---|---|
+| `GET /api/drawings?view=all\|starred\|trash&q=` | → `{items: DrawingMeta[]}` |
+| `POST /api/drawings` | `{id, title, settings}` → `{item}`; the client makes the id; repeating it is harmless; 409 when the id belongs to someone else |
+| `GET /api/drawings/:id` | → `{item, role}` |
+| `PATCH /api/drawings/:id` | `{title?, starred?, trashed?}` → `{item}` |
+| `DELETE /api/drawings/:id` | permanent, only from the trash |
+| `POST /api/drawings/:id/sync` | `{client, since, elements?: El[], title?, settings?, presence?: {name, color, cursor, selection}}` → `{rev, reset?, elements, title, settings, role, peers}` |
+| `GET, PUT /api/drawings/:id/files/:fid` | image bytes, immutable |
+| `GET, PUT /api/drawings/:id/thumb` | small webp |
+| `GET, POST /api/drawings/:id/versions` | list; save a named version |
+| `GET /api/drawings/:id/versions/:vid` | → `{elements, settings, title}` |
+| `POST /api/drawings/:id/share` | `{mode: 'off'\|'view'\|'edit', rotate?}` → `{item}` |
+| `GET /api/share/:token` | → `{id, title, role, ownerName}` |
+| `GET /api/share/:token/image` | picture for link previews |
+
+`DrawingMeta = {id, title, rev, starred, shareMode, shareToken, count, thumbRev, createdAt, updatedAt, trashedAt}` (shared type in `src/sync/types.ts`).
+
+### Sync protocol
+
+* One row per element. `drawing.rev` goes up by one for each accepted push and is
+  written on every changed row, in one transaction. Clients ask for rows with
+  `rev > since`. A response stops at about 3 MB and says `more: true`.
+* **No silent overwrites.** Each pushed element says which copy it was made from:
+  `{el, base: {version, nonce} | null}`. The server stores it only if its row is still
+  that copy (or already is the pushed one, so a retry is harmless). Otherwise it
+  answers with its own copy in `conflicts`, and the client merges.
+* **Three-way merge** (`src/sync/merge.ts`, pure): fields changed here keep the local
+  value, the others take the remote one; bilingual text merges per language, table
+  cells and timeline items individually. Both changed the same field: the local one
+  wins. Editing beats deleting. The result gets a higher version and is pushed again.
+  So one person can move a box while another edits its Arabic label.
+* Push 800 ms after the last change, at most 3 s apart, one request at a time, at
+  once when the tab is hidden. An outbox row keeps the last copy received from the
+  server as its merge base, and is cleared only if the element did not change while
+  the request was on its way.
+* Images have their own upload queue: stored locally first, uploaded by content hash,
+  shown as "not uploaded yet" to others until they arrive.
+* Poll only when it helps: private board: on open and on focus. Shared for editing:
+  1.5 s while others are active, growing to 8 s, stopping after 4 idle minutes.
+  Viewers of a shared link: every 15 s, stopping after 10 minutes. Hidden tabs never
+  poll. The Hobby plan has one million requests a month for the whole team.
+* An element being dragged or edited is not replaced under the pointer; the remote
+  copy waits until the gesture ends.
+* When saving cannot succeed (access removed, board deleted, too large, device storage
+  full) drawing continues, the status says plainly that the work is only on this
+  device, and offers a download.
+* Snapshots are made on the server at most every 10 minutes while a board changes.
+
+## Limits
+
+5,000 elements and 200 images per board, 1 MB per image after compression, 500
+boards per account, 2,000 points per stroke, 20,000 characters per text.
+
+## Development
+
+`npm run dev` needs no configuration: the database is `file:.data/dev.db`, created
+and migrated on start. `npm test` runs the unit tests, `npm run e2e` the browser tests.

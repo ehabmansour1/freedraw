@@ -1,0 +1,85 @@
+.percent {
+  min-inline-size: 54px;
+  min-block-size: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-2);
+  font: 400 14px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: pointer;
+}
+
+.percent[aria-expanded='true'] {
+  background: var(--active);
+  color: var(--active-ink);
+}
+
+.panel {
+  inline-size: 262px;
+}
+
+.form {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+/* The message under the field must not push the button down with it. */
+.form:has([aria-invalid]) {
+  align-items: center;
+}
+
+.form > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.views {
+  display: grid;
+  gap: 1px;
+  margin-block-start: 10px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+}
+
+.view {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: 400 15px/1.35 var(--font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+.view svg {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.view span {
+  flex: 1;
+}
+
+@media (hover: hover) {
+  .percent:hover,
+  .view:hover {
+    background: var(--hover);
+  }
+}
+
+@media (pointer: coarse) {
+  .percent,
+  .view {
+    min-block-size: 42px;
+  }
+}

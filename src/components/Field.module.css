@@ -1,0 +1,178 @@
+.field {
+  display: grid;
+  /* A text field asks for 20 letters of room; the place it stands in decides. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  font-size: 15px;
+}
+
+.field > label {
+  justify-self: start;
+  font-weight: 500;
+}
+
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--text-3);
+  border-radius: var(--r-control);
+  background: var(--paper);
+  transition: border-color 0.12s;
+}
+
+.box:hover {
+  border-color: var(--text-2);
+}
+
+.box:has(input:focus-visible) {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: 0;
+}
+
+.box:has(input:disabled) {
+  opacity: 0.55;
+}
+
+.wrong,
+.wrong:hover {
+  border-color: var(--danger);
+}
+
+.input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 46px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ink);
+  /* 16px at least, or iOS zooms in on focus. */
+  font: 400 16px/1.5 var(--font-ui);
+  text-align: start;
+}
+
+/*
+ * An address is typed left to right but stays under its Arabic label.
+ * (Attributes, because the CSS compiler turns :dir() into a guess by language.)
+ */
+[dir='rtl'] .input[dir='ltr'] {
+  text-align: end;
+}
+
+/* dir="auto" makes an empty field left to right; the caret belongs at the reading start. */
+.input[dir='auto']:placeholder-shown {
+  direction: inherit;
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.input::-webkit-search-cancel-button,
+.input::-ms-reveal {
+  display: none;
+}
+
+.input:autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: inset 0 0 0 99px var(--active);
+  caret-color: var(--ink);
+}
+
+.inside {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-inline-end: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.inside svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+@media (hover: hover) {
+  .inside:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+
+.hint {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.error svg {
+  flex: none;
+  inline-size: 17px;
+  block-size: 17px;
+  margin-block-start: 2px;
+}
+
+.search .input {
+  min-block-size: 40px;
+  padding-inline: 9px;
+}
+
+.search .inside {
+  inline-size: 34px;
+  block-size: 34px;
+}
+
+.lens {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-inline-start: 12px;
+  color: var(--text-3);
+}
+
+.shortcut {
+  margin-inline-end: 12px;
+}
+
+@media (pointer: coarse) {
+  .input {
+    min-block-size: 50px;
+  }
+
+  .search .input {
+    min-block-size: 44px;
+  }
+
+  .shortcut {
+    display: none;
+  }
+
+  .inside,
+  .search .inside {
+    inline-size: 42px;
+    block-size: 42px;
+  }
+}

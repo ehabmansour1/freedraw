@@ -1,0 +1,51 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  border-radius: var(--r-control);
+  text-decoration: none;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* A little above the middle looks centred. */
+  padding-block-end: 9dvh;
+  text-align: center;
+}
+
+.art {
+  inline-size: min(320px, 78vw);
+  max-block-size: 34dvh;
+}
+
+.title {
+  margin-block-start: 26px;
+  font-size: clamp(28px, 5vw, 36px);
+}
+
+.text {
+  max-inline-size: 44ch;
+  margin-block-start: 8px;
+  color: var(--text-2);
+  font-size: 18px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-block-start: 26px;
+}

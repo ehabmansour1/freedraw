@@ -1,0 +1,4 @@
+/* On the chalkboard whatever is chosen is chalk yellow, so what is drawn on it has to be dark. */
+[data-theme='chalk'] :is(button[aria-pressed='true'], label:has(:checked)) .drawn {
+  filter: brightness(0.28);
+}

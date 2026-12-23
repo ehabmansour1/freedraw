@@ -1,0 +1,65 @@
+.page {
+  min-block-size: 100dvh;
+  padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(56px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  border-radius: var(--r-control);
+  text-decoration: none;
+}
+
+.sheet {
+  max-inline-size: 680px;
+  margin: clamp(20px, 6dvh, 56px) auto 0;
+  font-size: 18px;
+  line-height: 1.75;
+}
+
+.title {
+  font-size: clamp(36px, 7vw, 50px);
+}
+
+.short {
+  margin-block-start: 18px;
+  padding: 16px 20px;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.section {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 34px;
+}
+
+.section h2 {
+  font-size: 27px;
+}
+
+.section ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 22px;
+}
+
+.section li::marker {
+  color: var(--accent);
+}
+
+.updated {
+  margin-block-start: 40px;
+  color: var(--text-2);
+  font-size: 15px;
+}

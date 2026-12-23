@@ -1,0 +1,87 @@
+.dialog {
+  inline-size: 980px;
+}
+
+.intro {
+  color: var(--text-2);
+}
+
+.filter {
+  inline-size: fit-content;
+  max-inline-size: calc(100% + 8px);
+  /* Room for the focus ring, which the scrolling would cut off. */
+  margin: 8px -4px -4px;
+  padding: 4px;
+  overflow-x: auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 16px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 2px;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: var(--r-island);
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.card b {
+  padding-inline: 4px;
+  font: 400 19px/1.5 var(--font-hand);
+}
+
+.about {
+  padding-inline: 4px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  margin-block-end: 6px;
+  overflow: hidden;
+  border-radius: var(--r-island);
+  background-color: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+
+.missing {
+  color: var(--text-2);
+}
+
+.wait {
+  color: var(--text-3);
+}
+
+@media (hover: hover) {
+  .card:hover .picture {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+.card:disabled {
+  cursor: progress;
+}
+
+@media (max-width: 640px) {
+  .dialog {
+    inline-size: 100%;
+  }
+}

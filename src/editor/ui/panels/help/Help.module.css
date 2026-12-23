@@ -1,0 +1,55 @@
+.intro {
+  max-inline-size: 62ch;
+  margin-block-end: 14px;
+  color: var(--text-2);
+}
+
+.columns {
+  columns: 2 330px;
+  column-gap: 36px;
+}
+
+.columns section {
+  margin-block-end: 22px;
+}
+
+.columns h2 {
+  margin-block-end: 4px;
+  font-size: 21px;
+  break-after: avoid;
+}
+
+.columns dl,
+.columns dd {
+  margin: 0;
+}
+
+.row,
+.gesture {
+  padding-block: 5px;
+  border-block-start: 1px solid var(--line);
+  break-inside: avoid;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.row dd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+}
+
+.row small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.gesture dd {
+  color: var(--text-2);
+}

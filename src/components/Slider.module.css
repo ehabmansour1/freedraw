@@ -1,0 +1,79 @@
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.range {
+  --thumb: 18px;
+  --track: 5px;
+  --to: to right;
+  /* The filled part ends under the middle of the thumb. */
+  --end: calc(var(--thumb) / 2 + var(--share) * (100% - var(--thumb)));
+  grid-column: 1 / -1;
+  appearance: none;
+  inline-size: 100%;
+  block-size: 26px;
+  margin: 0;
+  border-radius: var(--r-control);
+  background: none;
+  cursor: pointer;
+  /* Vertical swipes still scroll the panel. */
+  touch-action: pan-y;
+}
+
+[dir='rtl'] .range {
+  --to: to left;
+}
+
+.range::-webkit-slider-runnable-track {
+  block-size: var(--track);
+  border-radius: 9px;
+  background: linear-gradient(var(--to), var(--accent) var(--end), var(--field) var(--end));
+}
+
+.range::-moz-range-track {
+  block-size: var(--track);
+  border-radius: 9px;
+  background: linear-gradient(var(--to), var(--accent) var(--end), var(--field) var(--end));
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  margin-block-start: calc((var(--track) - var(--thumb)) / 2);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--island);
+}
+
+.range::-moz-range-thumb {
+  box-sizing: border-box;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--island);
+}
+
+.range:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .range {
+    --thumb: 26px;
+    block-size: 40px;
+  }
+}

@@ -1,0 +1,22 @@
+.sheet {
+  display: grid;
+  gap: 16px;
+}
+
+.code {
+  padding: 20px 16px;
+  text-align: center;
+  font: 700 23px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions > * {
+  flex: 1 1 140px;
+}

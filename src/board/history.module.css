@@ -1,0 +1,171 @@
+.history {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 22px;
+  block-size: min(560px, 66dvh);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-block-size: 0;
+}
+
+.name {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.name > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* As tall as the field; under that is the empty line for its messages. */
+.name > button {
+  min-block-size: 48px;
+  margin-block-end: 5px;
+}
+
+.wait {
+  display: grid;
+  place-content: center;
+  flex: 1;
+}
+
+.none {
+  color: var(--text-2);
+}
+
+.list {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Room for focus rings. */
+  padding: 3px;
+  margin: -3px;
+}
+
+.list h2 {
+  position: sticky;
+  inset-block-start: -3px;
+  padding-block: 8px 4px;
+  background: var(--island);
+  color: var(--text-2);
+  font: 500 14px/1.4 var(--font-ui);
+}
+
+/* The names of days come in small letters. */
+.list h2::first-letter {
+  text-transform: uppercase;
+}
+
+.list ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.item small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+@media (hover: hover) {
+  .item:hover {
+    background: var(--hover);
+  }
+}
+
+.item.chosen,
+.item.chosen small {
+  background: var(--active);
+  color: var(--active-ink);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-block-size: 0;
+}
+
+.frame {
+  position: relative;
+  display: grid;
+  place-content: center;
+  flex: 1;
+  min-block-size: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-island);
+  overflow: hidden;
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  color: var(--danger);
+}
+
+.error button {
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .history {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 14px;
+    block-size: 74dvh;
+  }
+
+  .preview {
+    order: -1;
+  }
+
+  .empty .preview {
+    order: 0;
+  }
+
+  .actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* Without a version there is nothing to show beside the name field. */
+.history.empty {
+  grid-template: auto / minmax(0, 1fr);
+  block-size: auto;
+}

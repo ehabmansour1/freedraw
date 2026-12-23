@@ -1,0 +1,70 @@
+.list {
+  display: flex;
+  gap: 4px;
+  border-block-end: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 40px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--r-control) var(--r-control) 0 0;
+  background: none;
+  color: var(--text-2);
+  font: 500 15px/1.35 var(--font-ui);
+  cursor: pointer;
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  inset-inline: 10px;
+  inset-block-end: 0;
+  block-size: 3px;
+  border-radius: 3px 3px 0 0;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--ink);
+}
+
+.tab[aria-selected='true']::after {
+  background: var(--accent);
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--ink);
+    background: var(--hover);
+  }
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.icon svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.panel {
+  padding-block-start: 16px;
+}
+
+@media (pointer: coarse) {
+  .tab {
+    min-block-size: 46px;
+  }
+}

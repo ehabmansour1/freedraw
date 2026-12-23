@@ -1,0 +1,79 @@
+.board {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.armed {
+  cursor: crosshair;
+}
+
+.erasing {
+  cursor: cell;
+}
+
+/* Only after a tap on the pen: before that a finger scrolls the page. */
+@media (pointer: coarse) {
+  .armed {
+    touch-action: none;
+  }
+}
+
+/* One hundred units around the middle of the page. Scaling the box scales the whole drawing. */
+.origin {
+  position: absolute;
+  inset-block-start: 0;
+  /* Physical on purpose: the drawing itself knows its side. */
+  left: 50%;
+  inline-size: clamp(76px, 7.4vw, 104px);
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tools {
+  position: absolute;
+  inset-block-end: 22px;
+  inset-inline: 0;
+  inline-size: fit-content;
+  margin-inline: auto;
+  cursor: default;
+}
+
+.go {
+  margin-inline-start: 6px;
+}
+
+.pen {
+  --pen: var(--drawn);
+  color: var(--pen);
+  fill: color-mix(in srgb, var(--pen), transparent 55%);
+}
+
+/* The mark of the picked pen is as bright as chalk itself, so the pen turns to ink. */
+[data-theme='chalk'] :checked ~ * .pen {
+  --pen: var(--picked);
+}
+
+@media (max-width: 999px) {
+  .board {
+    border-block: 1px dashed var(--field);
+  }
+
+  .origin {
+    inline-size: clamp(94px, 27vw, 150px);
+  }
+
+  .tools {
+    inset-block-end: 14px;
+    flex-wrap: wrap;
+    max-inline-size: 330px;
+  }
+
+  .go {
+    flex: 1 1 100%;
+    margin: 2px 0 0;
+  }
+}

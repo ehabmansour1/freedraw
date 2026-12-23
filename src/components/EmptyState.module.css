@@ -1,0 +1,56 @@
+.empty {
+  display: grid;
+  justify-items: center;
+  max-inline-size: 420px;
+  margin-inline: auto;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.art {
+  inline-size: 168px;
+  margin-block-end: 10px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheet {
+  fill: var(--paper);
+  stroke: none;
+}
+
+.dash {
+  stroke: var(--field);
+  stroke-dasharray: 5 6;
+}
+
+.stroke {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.pen {
+  fill: var(--island);
+}
+
+.title {
+  font-size: 26px;
+  /* Patrick Hand has no bold; a faked one looks smudged. */
+  font-synthesis-weight: none;
+}
+
+.text {
+  margin-block-start: 4px;
+  color: var(--text-2);
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-block-start: 18px;
+}

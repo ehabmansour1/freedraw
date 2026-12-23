@@ -1,0 +1,70 @@
+.art {
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[dir='ltr'] .art {
+  scale: -1 1;
+}
+
+.ink {
+  stroke: var(--ink);
+}
+
+.faint {
+  stroke: var(--text-3);
+}
+
+.blue {
+  stroke: #1971c2;
+}
+
+.green {
+  stroke: #2f9e44;
+}
+
+.amber {
+  stroke: #f08c00;
+}
+
+.red {
+  stroke: #e03131;
+}
+
+.paper {
+  fill: var(--paper);
+}
+
+/* Lighter ink of the same colours for the dark sheet and the blackboard. */
+[data-theme='dark'] .blue,
+[data-theme='chalk'] .blue {
+  stroke: #74c0fc;
+}
+
+[data-theme='dark'] .green,
+[data-theme='chalk'] .green {
+  stroke: #8ce99a;
+}
+
+[data-theme='dark'] .amber,
+[data-theme='chalk'] .amber {
+  stroke: #ffd43b;
+}
+
+[data-theme='dark'] .red,
+[data-theme='chalk'] .red {
+  stroke: #ffa8a8;
+}
+
+.shading {
+  stroke-width: 2.2;
+  opacity: 0.4;
+}
+
+.dash {
+  stroke-dasharray: 9 8;
+}

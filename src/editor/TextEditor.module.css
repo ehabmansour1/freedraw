@@ -1,0 +1,29 @@
+.field {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: content-box;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  appearance: none;
+  transform-origin: 0 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-rendering: geometricPrecision;
+  /* The paper around patterned fills is drawn behind the letters, never over them. */
+  paint-order: stroke fill;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+
+.field::placeholder {
+  color: inherit;
+  opacity: 0.45;
+}

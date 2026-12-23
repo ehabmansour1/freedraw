@@ -1,0 +1,156 @@
+.page {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 22px;
+  min-block-size: 100dvh;
+  padding: clamp(20px, 7dvh, 72px) 16px 40px;
+}
+
+.logo {
+  padding: 6px;
+  border-radius: var(--r-island);
+  text-decoration: none;
+}
+
+.desk {
+  position: relative;
+  inline-size: min(100%, 420px);
+}
+
+.island {
+  position: relative;
+  align-items: stretch;
+  gap: 20px;
+  min-block-size: 420px;
+  padding: 30px 32px 32px;
+}
+
+.head {
+  display: grid;
+  gap: 4px;
+}
+
+.head h1 {
+  font-size: 34px;
+}
+
+.head p {
+  color: var(--text-2);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.forgot {
+  justify-self: start;
+  margin-block-start: -6px;
+  font-size: 15px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  block-size: 1px;
+  background: var(--line);
+}
+
+.ways {
+  display: grid;
+  gap: 10px;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: var(--r-control);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 15px;
+}
+
+.alert svg {
+  flex: none;
+  inline-size: 19px;
+  block-size: 19px;
+  margin-block-start: 2px;
+}
+
+.alert a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.moving {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.below {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-inline-size: 420px;
+  color: var(--text-2);
+  font-size: 15px;
+  text-align: center;
+}
+
+/* A paper note stuck to the sheet, half under the island. */
+.note {
+  display: none;
+  position: absolute;
+  inset-block-start: 58px;
+  inset-inline-start: calc(100% - 14px);
+  inline-size: 210px;
+}
+
+.noteInline {
+  margin-block-end: 14px;
+  padding: 9px 13px;
+  border-radius: var(--r-control);
+  background: var(--active);
+  color: var(--active-ink);
+  font-size: 15px;
+}
+
+@media (min-width: 900px) {
+  .note {
+    display: block;
+  }
+
+  .noteInline {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .island {
+    padding: 24px 20px 26px;
+  }
+}
+
+/* The same place on the page, but enough for a thumb. */
+@media (pointer: coarse) {
+  .forgot {
+    margin-block: -14px -8px;
+    padding-block: 8px;
+  }
+}

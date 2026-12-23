@@ -1,0 +1,53 @@
+/* Above the zoom island, on the side where reading ends. */
+.island {
+  position: absolute;
+  z-index: 12;
+  inset-block-end: calc(var(--minimap-bottom, 72px) + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: var(--edge, var(--gap));
+  padding: 0;
+  overflow: hidden;
+}
+
+.map {
+  display: block;
+  border-radius: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.map:focus-visible {
+  outline-offset: -2px;
+}
+
+.close {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  inline-size: 28px;
+  block-size: 28px;
+  color: var(--text-2);
+  background: var(--island);
+}
+
+.close svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* The button stays out of the way until the map is used. */
+@media (hover: hover) {
+  .island:not(:hover, :focus-within) .close {
+    opacity: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .close {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+}

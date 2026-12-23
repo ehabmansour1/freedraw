@@ -1,0 +1,173 @@
+@import './fonts.css';
+
+/* Tokens of the hand-drawn process map this app grew from. */
+:root {
+  --ink: #1e1e1e;
+  --paper: #ffffff;
+  --dot: #e9ecef;
+  --island: #ffffff;
+  --hover: #f1f3f5;
+  --active: #e7f5ff;
+  --active-ink: #1864ab;
+  --text-2: #495057;
+  --text-3: #69727a;
+  --line: #e9ecef;
+  --field: #ced4da;
+  --accent: #1971c2;
+  --on-accent: #ffffff;
+  --danger: #c92a2a;
+  --danger-bg: #fff5f5;
+  --ok: #2b8a3e;
+  --shadow: 0 1px 5px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.05);
+  --shadow-up: 0 8px 28px rgb(0 0 0 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.06);
+  --scrim: rgb(30 30 30 / 0.36);
+
+  --r-island: 10px;
+  --r-control: 7px;
+  --gap: 14px;
+
+  --font-ui: 'Tajawal', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --font-hand: 'Patrick Hand', 'Aref Ruqaa', 'Tajawal', Tahoma, cursive;
+  --font-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --ink: #e9ecef;
+  --paper: #1b1c1f;
+  --dot: #33353a;
+  --island: #26272b;
+  --hover: #33353a;
+  --active: #1b3a55;
+  --active-ink: #a5d8ff;
+  --text-2: #b4bac0;
+  --text-3: #979ea6;
+  --line: #37393f;
+  --field: #4b4e55;
+  --accent: #74c0fc;
+  --on-accent: #10202e;
+  --danger: #ff8787;
+  --danger-bg: #3a2224;
+  --ok: #69db7c;
+  --shadow: 0 1px 5px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --shadow-up: 0 10px 30px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.09);
+  --scrim: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+[data-theme='chalk'] {
+  --ink: #f1f6f2;
+  --paper: #1f3d33;
+  --dot: #31574a;
+  --island: #294b3f;
+  --hover: #345c4e;
+  --active: #f1e7b5;
+  --active-ink: #23392f;
+  --text-2: #c7d8cf;
+  --text-3: #a9c0b5;
+  --line: #3b6354;
+  --field: #54806f;
+  --accent: #ffe066;
+  --on-accent: #23392f;
+  --danger: #ffb3b3;
+  --danger-bg: #4a3636;
+  --ok: #b2f2bb;
+  --shadow: 0 1px 5px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.09);
+  --shadow-up: 0 10px 30px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.11);
+  --scrim: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--paper);
+}
+
+/* English readers of the Arabic-rendered shell: hold the paint until React switches language. */
+html[data-pending-lang] body {
+  visibility: hidden;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 16px/1.6 var(--font-ui);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  line-height: 1.35;
+  /* Patrick Hand has no bold; a faked one looks smudged. */
+  font-synthesis-weight: none;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Dotted paper for ordinary pages; the editor paints its own. */
+.paper {
+  background: var(--paper) radial-gradient(circle at 2px 2px, var(--dot) 1.3px, transparent 1.6px) 0 0 / 24px 24px;
+}
+
+/* Shortcuts, codes, addresses and numbers keep their own direction. */
+.ltr,
+kbd,
+code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

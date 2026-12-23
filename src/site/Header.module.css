@@ -1,0 +1,43 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  max-inline-size: 1240px;
+  min-block-size: 64px;
+  margin-inline: auto;
+  padding: 12px 24px;
+}
+
+.logo {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--r-island);
+  text-decoration: none;
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* The answer about the session arrives later than the page. */
+  min-block-size: 44px;
+  margin-inline-start: auto;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1.6px solid currentcolor;
+  /* Not quite round, like a circle drawn by hand. */
+  border-radius: 50% 47% 52% 48% / 48% 52% 47% 51%;
+  font: 700 15px/1 var(--font-ui);
+}
+
+@media (max-width: 480px) {
+  .bar {
+    padding: 8px 14px;
+  }
+}

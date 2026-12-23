@@ -1,0 +1,79 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 36px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.row:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-2);
+}
+
+.icon svg {
+  inline-size: 19px;
+  block-size: 19px;
+}
+
+.text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.hint {
+  display: block;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.input {
+  --size: 22px;
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 40px;
+  block-size: var(--size);
+  margin: 0;
+  /* Shows up only in high-contrast mode, which drops backgrounds. */
+  border: 1px solid transparent;
+  border-radius: 99px;
+  background: var(--text-3);
+  cursor: inherit;
+  transition: background-color 0.15s;
+}
+
+.input::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--island);
+  transition: inset-inline-start 0.15s;
+}
+
+.input:checked {
+  background: var(--accent);
+}
+
+.input:checked::before {
+  inset-inline-start: 20px;
+  background: var(--on-accent);
+}
+
+@media (pointer: coarse) {
+  .row {
+    min-block-size: 44px;
+  }
+}

@@ -1,0 +1,201 @@
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 4px;
+  /* Long lists: sheets far below are not even laid out. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+  padding: 10px;
+  -webkit-touch-callout: none;
+}
+
+.sheet {
+  grid-column: 1 / -1;
+  rotate: var(--tilt);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--island) radial-gradient(circle at 2px 2px, var(--dot) 1px, transparent 1.3px) 0 0 / 16px 16px;
+  box-shadow: var(--shadow);
+  transition:
+    rotate 0.18s,
+    translate 0.18s,
+    box-shadow 0.18s;
+}
+
+.sheet img,
+.sheet > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.selected .sheet {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.words {
+  min-inline-size: 0;
+}
+
+.name {
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+/* A name in the other language stands at the side of the page, and is still cut at its own end. */
+.title {
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[dir='rtl'] .title {
+  text-align: right;
+}
+
+/* One link for the whole sheet: the picture is part of it, the buttons lie above it. */
+.name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-island);
+}
+
+.name:focus-visible {
+  outline: none;
+}
+
+.name:focus-visible::after {
+  outline: 2px solid var(--accent);
+  /* Whatever lies outside the card is cut off. */
+  outline-offset: -2px;
+}
+
+.rename {
+  inline-size: 100%;
+  block-size: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--island);
+  font-weight: 500;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mark {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+}
+
+.mark svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.liked {
+  display: none;
+  inline-size: 15px;
+  block-size: 15px;
+  fill: currentcolor;
+  color: #e67700;
+}
+
+.tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-self: start;
+}
+
+.tools button {
+  color: var(--text-2);
+}
+
+.tools .star[aria-pressed='true'] {
+  background: transparent;
+  color: #e67700;
+}
+
+.starred svg {
+  fill: currentcolor;
+}
+
+.pick {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  cursor: pointer;
+}
+
+.pick input {
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .card:hover .sheet {
+    rotate: 0deg;
+    translate: 0 -2px;
+    box-shadow: var(--shadow-up);
+  }
+
+  /* Quiet until they are of use; the keyboard reaches them at any time. */
+  .card:not(:hover, :focus-within, .choosing) .pick,
+  .card:not(:hover, :focus-within) .star:not(.starred) {
+    opacity: 0;
+  }
+}
+
+@media (hover: none) {
+  .card:not(.choosing) .pick {
+    display: none;
+  }
+}
+
+/* Two columns on a phone: the name needs the room of the star, which is in the menu as well. */
+@media (max-width: 720px) {
+  .tools .star {
+    display: none;
+  }
+
+  .liked {
+    display: block;
+  }
+}
+
+[data-theme='dark'] :is(.liked, .tools .star[aria-pressed='true']),
+[data-theme='chalk'] :is(.liked, .tools .star[aria-pressed='true']) {
+  color: #ffd43b;
+}
+
+/* Pictures are drawn on white paper, and too bright for a dark desk. */
+[data-theme='dark'] .sheet:has(img),
+[data-theme='chalk'] .sheet:has(img) {
+  background: #ffffff;
+  filter: brightness(0.86);
+}

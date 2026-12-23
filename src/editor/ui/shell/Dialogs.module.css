@@ -1,0 +1,59 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.statuses {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.statuses legend {
+  margin-block-end: 6px;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.statuses label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-block-size: 40px;
+  padding: 4px 8px;
+  border-radius: var(--r-control);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.statuses label:has(:checked) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.statuses label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+}
+
+.statuses svg {
+  flex: none;
+  inline-size: 34px;
+  block-size: 25px;
+}
+
+@media (hover: hover) {
+  .statuses label:hover {
+    background: var(--hover);
+  }
+}

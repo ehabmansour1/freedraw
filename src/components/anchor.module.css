@@ -1,0 +1,119 @@
+/* Shared by popovers, menus and tooltips. See anchor.ts for browsers without position-area. */
+.layer {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-inline-size: calc(100vw - 16px);
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--island);
+  border-radius: var(--r-island);
+  box-shadow: var(--shadow-up);
+  font: 400 15px/1.5 var(--font-ui);
+  text-align: start;
+  white-space: normal;
+  cursor: default;
+}
+
+.layer:focus {
+  outline: none;
+}
+
+.layer:popover-open {
+  animation: appear 0.12s ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@supports (position-area: block-end span-inline-end) {
+  .layer[data-side='bottom'],
+  .layer[data-side='top'] {
+    margin-block: 6px;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline,
+      --fd-anywhere;
+  }
+
+  .layer[data-side='start'],
+  .layer[data-side='end'] {
+    margin-inline: 6px;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-inline flip-block,
+      --fd-below;
+  }
+
+  .layer[data-side='bottom'][data-align='start'] {
+    position-area: block-end span-inline-end;
+  }
+
+  .layer[data-side='bottom'][data-align='center'] {
+    position-area: block-end span-all;
+  }
+
+  .layer[data-side='bottom'][data-align='end'] {
+    position-area: block-end span-inline-start;
+  }
+
+  .layer[data-side='top'][data-align='start'] {
+    position-area: block-start span-inline-end;
+  }
+
+  .layer[data-side='top'][data-align='center'] {
+    position-area: block-start span-all;
+  }
+
+  .layer[data-side='top'][data-align='end'] {
+    position-area: block-start span-inline-start;
+  }
+
+  .layer[data-side='end'][data-align='start'] {
+    position-area: inline-end span-block-end;
+  }
+
+  .layer[data-side='end'][data-align='center'] {
+    position-area: inline-end span-all;
+  }
+
+  .layer[data-side='end'][data-align='end'] {
+    position-area: inline-end span-block-start;
+  }
+
+  .layer[data-side='start'][data-align='start'] {
+    position-area: inline-start span-block-end;
+  }
+
+  .layer[data-side='start'][data-align='center'] {
+    position-area: inline-start span-all;
+  }
+
+  .layer[data-side='start'][data-align='end'] {
+    position-area: inline-start span-block-start;
+  }
+}
+
+/* Taller than both sides of the trigger: use the whole height and scroll. */
+@position-try --fd-anywhere {
+  position-area: span-all span-inline-end;
+  align-self: center;
+}
+
+/* No room beside the trigger, as on a phone: under it, indented so the trigger stays visible. */
+@position-try --fd-below {
+  position-area: block-end span-inline-end;
+  margin-block: 2px;
+  margin-inline: 16px 0;
+  max-inline-size: calc(100% - 16px);
+}

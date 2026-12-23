@@ -1,0 +1,47 @@
+{
+  "name": "freedraw",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "vercel-build": "tsx scripts/migrate.ts && next build",
+    "start": "next start -p 3100",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "^1.7.31",
+    "@libsql/client": "^0.18.0",
+    "@vercel/functions": "^4.0.7",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
+    "fractional-indexing": "^4.0.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
+    "next": "16.5.3",
+    "perfect-freehand": "^1.2.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "description": "Arabic-first hand-drawn whiteboard: draw, save, share. Web app and installable PWA.",
+  "license": "MIT"
+}

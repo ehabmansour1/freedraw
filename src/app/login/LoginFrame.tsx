@@ -1,0 +1,22 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Island, Logo } from '@/components';
+import s from './login.module.css';
+
+/** The sheet with the logo and one island. Without content it only holds the place. */
+export function LoginFrame({ children, aside, below }: { children?: ReactNode; aside?: ReactNode; below?: ReactNode }) {
+  return (
+    <main className={`paper ${s.page}`}>
+      <Link href="/" className={s.logo}>
+        <Logo size={44} />
+      </Link>
+      <div className={s.desk}>
+        {aside}
+        <Island column className={s.island}>
+          {children}
+        </Island>
+      </div>
+      {below}
+    </main>
+  );
+}

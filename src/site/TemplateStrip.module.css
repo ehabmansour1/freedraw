@@ -1,0 +1,88 @@
+.strip {
+  display: flex;
+  gap: 18px;
+  /* Room for shadows and the focus ring inside the scrolling box. */
+  margin: 0 -8px;
+  padding: 8px 8px 12px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.strip li {
+  flex: none;
+  scroll-snap-align: start;
+  scroll-margin-inline: 8px;
+}
+
+.start {
+  display: grid;
+  gap: 7px;
+  inline-size: 148px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.sheet {
+  display: grid;
+  place-items: center;
+  block-size: 94px;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: var(--island);
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.15s;
+}
+
+.blank {
+  color: var(--accent);
+}
+
+.blank svg {
+  inline-size: 30px;
+  block-size: 30px;
+}
+
+.large .start {
+  inline-size: 246px;
+  font-size: 17px;
+}
+
+.large .sheet {
+  block-size: 154px;
+}
+
+@media (hover: hover) {
+  .start:hover .sheet {
+    box-shadow: var(--shadow-up);
+  }
+}
+
+@media (max-width: 480px) {
+  .strip {
+    gap: 12px;
+  }
+
+  .start {
+    inline-size: 116px;
+    font-size: 14px;
+  }
+
+  .sheet {
+    block-size: 74px;
+  }
+
+  .large .start {
+    inline-size: 206px;
+    font-size: 16px;
+  }
+
+  .large .sheet {
+    block-size: 130px;
+  }
+}

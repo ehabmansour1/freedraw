@@ -1,0 +1,33 @@
+/* Drawing starts right through these words; only the buttons take clicks. */
+.start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 90px 24px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.start h2 {
+  font-size: 34px;
+  font-weight: 400;
+}
+
+.start p {
+  color: var(--text-2);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-block-start: 14px;
+}
+
+.ways button {
+  pointer-events: auto;
+}

@@ -1,0 +1,61 @@
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 16px 14px;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.field {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.count {
+  flex: 1;
+  min-block-size: 1.6em;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.snippet {
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  border-radius: var(--r-control);
+  background: var(--hover);
+  text-align: start;
+}
+
+.snippet mark {
+  border-radius: 3px;
+  color: #1e1e1e;
+  background: #ffec99;
+}
+
+.note {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.replace {
+  display: grid;
+  gap: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions > * {
+  flex: 1;
+}

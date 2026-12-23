@@ -1,0 +1,46 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.12s;
+}
+
+.button svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: var(--hover);
+  }
+}
+
+.button[aria-pressed='true'],
+.button[aria-expanded='true'] {
+  background: var(--active);
+  color: var(--active-ink);
+}
+
+.button:disabled {
+  opacity: 0.38;
+  background: transparent;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .button {
+    inline-size: 42px;
+    block-size: 42px;
+  }
+}

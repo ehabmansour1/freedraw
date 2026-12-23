@@ -1,0 +1,19 @@
+.row {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.row progress {
+  flex: 1 1 120px;
+  block-size: 8px;
+  accent-color: var(--accent);
+}
+
+.percent {
+  min-inline-size: 3em;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,19 @@
+.tip {
+  padding: 5px 10px;
+  max-inline-size: 260px;
+  color: var(--island);
+  background: var(--ink);
+  border-radius: var(--r-control);
+  font-size: 13px;
+}
+
+.tip:popover-open {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.keys {
+  color: inherit;
+  opacity: 0.72;
+}

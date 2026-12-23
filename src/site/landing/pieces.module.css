@@ -1,0 +1,65 @@
+.piece {
+  display: grid;
+  gap: 18px;
+}
+
+.above {
+  display: flex;
+}
+
+.drawing {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+
+.stage {
+  position: relative;
+}
+
+.step {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .step:hover {
+    background: color-mix(in srgb, var(--accent), transparent 90%);
+  }
+}
+
+.pad {
+  display: grid;
+}
+
+.sheet {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  touch-action: pan-y pinch-zoom;
+}
+
+.armed {
+  cursor: crosshair;
+}
+
+@media (pointer: coarse) {
+  .armed {
+    touch-action: none;
+  }
+}
+
+.under {
+  display: flex;
+  gap: 2px;
+  min-block-size: 44px;
+  margin-block-start: 8px;
+}

@@ -1,0 +1,218 @@
+/* Name, saving, language and sharing: the two islands at the top. */
+
+.start,
+.end {
+  max-inline-size: 100%;
+}
+
+.start {
+  min-inline-size: 0;
+}
+
+.home {
+  flex: none;
+}
+
+.home svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.heading {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.title {
+  overflow: hidden;
+  min-block-size: 36px;
+  max-inline-size: 230px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: 400 20px/1.5 var(--font-hand);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.title {
+  cursor: text;
+}
+
+@media (hover: hover) {
+  button.title:hover {
+    background: var(--hover);
+  }
+}
+
+.field {
+  position: relative;
+  display: inline-block;
+  min-inline-size: 90px;
+  max-inline-size: 260px;
+  overflow: hidden;
+  font: 400 20px/1.5 var(--font-hand);
+  white-space: pre;
+}
+
+.field > span {
+  display: block;
+  padding: 3px 10px;
+  visibility: hidden;
+}
+
+.field > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--hover);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.save {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 30px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-2);
+  font: 400 13px/1.35 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.save svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+@media (hover: hover) {
+  .save:hover {
+    background: var(--hover);
+  }
+}
+
+.saveIcon {
+  color: var(--text-2);
+}
+
+.wrong.wrong {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.explain {
+  inline-size: 290px;
+  font-size: 15px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--r-control);
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.badge svg {
+  display: block;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.language {
+  flex: none;
+}
+
+/* The switch sits in an island already, so it needs no frame of its own. */
+.language [role='radiogroup'] {
+  padding: 0;
+  background: none;
+}
+
+.language label {
+  min-block-size: 36px;
+}
+
+.short label {
+  min-inline-size: 38px;
+  padding-inline: 8px;
+}
+
+.code {
+  font: 700 14px/1 var(--font-ui);
+}
+
+.main.main {
+  min-block-size: 36px;
+  padding-inline: 13px;
+  white-space: nowrap;
+}
+
+.peers {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  padding-inline: 4px;
+  list-style: none;
+}
+
+.peers li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  margin-inline-start: -7px;
+  border: 2px solid var(--peer, var(--field));
+  border-radius: 50%;
+  background: var(--island);
+  color: var(--ink);
+  font: 700 12px/1 var(--font-ui);
+}
+
+.peers li:first-child {
+  margin-inline-start: 0;
+}
+
+.phone .title {
+  font-size: 18px;
+}
+
+@media (pointer: coarse) {
+  .title,
+  .language label {
+    min-block-size: 42px;
+  }
+
+  .save {
+    min-block-size: 40px;
+  }
+
+  .main.main {
+    min-block-size: 42px;
+  }
+
+  .short label {
+    min-inline-size: 42px;
+  }
+}

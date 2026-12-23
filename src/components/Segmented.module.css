@@ -1,0 +1,79 @@
+.wrap {
+  display: grid;
+  gap: 5px;
+}
+
+.label {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--hover);
+  border-radius: var(--r-island);
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-block-size: 32px;
+  padding: 3px 12px;
+  border-radius: var(--r-control);
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.compact {
+  padding-inline: 8px;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.icon svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+@media (hover: hover) {
+  .option:hover {
+    color: var(--ink);
+  }
+}
+
+.option:has(:checked) {
+  color: var(--active-ink);
+  background: var(--active);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--active-ink) 30%, transparent);
+  /* Shows up only in high-contrast mode, which drops backgrounds and shadows. */
+  outline: 1px solid transparent;
+}
+
+.option:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option:has(:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .option {
+    min-block-size: 42px;
+  }
+}

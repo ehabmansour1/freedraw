@@ -1,0 +1,57 @@
+.sketch {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  /* Handwriting may reach a little past its box. */
+  overflow: visible;
+}
+
+.text {
+  paint-order: stroke;
+  stroke-linejoin: round;
+  white-space: pre;
+  text-rendering: geometricPrecision;
+}
+
+.multiply {
+  mix-blend-mode: multiply;
+}
+
+.draw {
+  animation: draw 0.8s cubic-bezier(0.4, 0.1, 0.4, 1) var(--delay, 0ms) backwards;
+}
+
+.fade {
+  animation: show 0.45s ease-out var(--delay, 0ms) backwards;
+}
+
+.waiting .draw,
+.waiting .fade {
+  animation-play-state: paused;
+}
+
+/* The dash pattern exists only during the animation, so nothing of it is left at the end. */
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: var(--reach, 0);
+  }
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw,
+  .fade {
+    animation: none;
+  }
+}

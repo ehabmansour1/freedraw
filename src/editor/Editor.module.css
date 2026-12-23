@@ -1,0 +1,158 @@
+.root {
+  --edge: 14px;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.root[data-size='s'] {
+  --edge: 8px;
+  --panel-top: 64px;
+  --minimap-bottom: 124px;
+}
+
+.root[data-size='m'] {
+  --minimap-bottom: 134px;
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+/* Paper and page have the same colour, so the drawing seems to be put down on it. */
+.ready {
+  opacity: 1;
+  transition: opacity 0.16s ease-out;
+}
+
+.top {
+  position: absolute;
+  z-index: 11;
+  inset-block-start: calc(var(--edge) + env(safe-area-inset-top, 0px));
+  inset-inline: calc(var(--edge) + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  display: grid;
+  /* The tools stay in the middle of the screen as long as both sides leave them room. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
+  gap: 10px;
+  /* The gaps belong to the board. */
+  pointer-events: none;
+}
+
+.top > * {
+  align-self: start;
+  justify-self: start;
+  pointer-events: auto;
+}
+
+.top > :last-child {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.root:not([data-size='l'], [data-size='xl']) .top {
+  display: flex;
+  justify-content: space-between;
+}
+
+.root:not([data-size='l'], [data-size='xl']) .top > :last-child {
+  flex: none;
+}
+
+.root[data-size='s'] .top {
+  gap: 8px;
+}
+
+.style {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(70px + env(safe-area-inset-top, 0px));
+  inset-inline-start: calc(var(--edge) + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  inline-size: 272px;
+  max-block-size: calc(100% - 140px);
+  align-items: stretch;
+  padding: 11px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: appear 0.12s ease-out;
+}
+
+/* Room for targets a finger can hit. */
+@media (pointer: coarse) {
+  .style {
+    inline-size: 310px;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.tools {
+  position: absolute;
+  z-index: 11;
+  inset-block-end: calc(var(--edge) + env(safe-area-inset-bottom, 0px));
+  inset-inline: 0;
+  inline-size: fit-content;
+  margin-inline: auto;
+}
+
+.hint,
+.zoom {
+  position: absolute;
+  z-index: 10;
+  inset-block-end: calc(var(--edge) + env(safe-area-inset-bottom, 0px));
+}
+
+.hint {
+  inset-inline-start: var(--edge);
+}
+
+.zoom {
+  inset-inline-end: var(--edge);
+}
+
+.raised {
+  inset-block-end: calc(var(--edge) + 60px + env(safe-area-inset-bottom, 0px));
+}
+
+.chips {
+  position: absolute;
+  z-index: 11;
+  inset-block-end: calc(var(--edge) + env(safe-area-inset-bottom, 0px));
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 16px);
+  margin-inline: auto;
+}
+
+.root[data-size='m'] .chips {
+  inset-block-end: calc(var(--edge) + 60px + env(safe-area-inset-bottom, 0px));
+}
+
+.root[data-size='s'] .chips {
+  inset-block-end: calc(118px + env(safe-area-inset-bottom, 0px));
+}
+
+.zen {
+  position: absolute;
+  z-index: 11;
+  inset-block-start: calc(var(--edge) + env(safe-area-inset-top, 0px));
+  inset-inline-end: var(--edge);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.zen:hover,
+.zen:focus-within {
+  opacity: 1;
+}

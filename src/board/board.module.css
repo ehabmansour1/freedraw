@@ -1,0 +1,87 @@
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The editor fills this. */
+.board {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.opening {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--text-3);
+}
+
+.patience {
+  animation: appear 0.2s 0.4s backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A row above the board, so that it covers no tool while it stays. */
+.trouble {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-block: calc(8px + env(safe-area-inset-top, 0px)) 8px;
+  padding-inline: 16px;
+  border-block-end: 1px solid var(--line);
+  background: var(--active);
+  color: var(--active-ink);
+  font-size: 15px;
+}
+
+.trouble.urgent {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.trouble > svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.trouble > p {
+  flex: 1 1 320px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions > * {
+  color: var(--ink);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+/* The dialog has its own heading. */
+.sign h1 {
+  display: none;
+}
+
+.sign {
+  display: grid;
+  gap: 20px;
+}

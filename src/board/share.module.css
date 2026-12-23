@@ -1,0 +1,105 @@
+.sharing {
+  display: grid;
+  gap: 14px;
+}
+
+.wait {
+  display: grid;
+  place-content: center;
+  min-block-size: 140px;
+}
+
+.account {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.note {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.wrong {
+  color: var(--danger);
+}
+
+.panel {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.copy {
+  display: flex;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.url,
+.code {
+  flex: 1;
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: 7px 11px;
+  border: 1px solid var(--field);
+  border-radius: var(--r-control);
+  background: var(--paper);
+  font: 400 14px/1.6 var(--font-mono);
+}
+
+.code {
+  resize: none;
+  word-break: break-all;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qr {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.qr svg {
+  flex: none;
+  inline-size: 190px;
+  border-radius: 8px;
+}
+
+.qr p {
+  color: var(--text-2);
+}
+
+.rotate {
+  justify-self: start;
+  margin-inline-start: -10px;
+  color: var(--text-2);
+}
+
+@media (max-width: 640px) {
+  .copy {
+    flex-direction: column;
+  }
+
+  .qr {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .qr svg {
+    inline-size: min(240px, 64vw);
+  }
+}
+
+/* Smaller than this, phones zoom in when a field gets the focus. */
+@media (pointer: coarse) {
+  .url,
+  .code {
+    font-size: 16px;
+  }
+}

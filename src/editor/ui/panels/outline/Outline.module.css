@@ -1,0 +1,189 @@
+.body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 6px 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slide,
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 40px;
+  padding: 4px;
+  border-radius: var(--r-control);
+}
+
+/* A frame inside another frame moves with it. */
+.inner {
+  padding-inline-start: 26px;
+}
+
+@media (hover: hover) {
+  .slide:hover,
+  .item:hover {
+    background: var(--hover);
+  }
+}
+
+.dragged {
+  opacity: 0.45;
+}
+
+/* The line where the slide will land. */
+.before::before,
+.after::after {
+  content: '';
+  position: absolute;
+  inset-inline: 4px;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.before::before {
+  inset-block-start: -3px;
+}
+
+.after::after {
+  inset-block-end: -3px;
+}
+
+.number {
+  flex: none;
+  min-inline-size: 1.4em;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.thumb {
+  flex: none;
+  inline-size: 84px;
+  block-size: 54px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.title {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.title span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
+}
+
+[dir='rtl'] .title span[dir='auto'] {
+  text-align: right;
+}
+
+[dir='ltr'] .title span[dir='auto'] {
+  text-align: left;
+}
+
+.input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--r-control);
+  background: var(--paper);
+  font-size: 16px;
+}
+
+.input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: 0;
+}
+
+.small {
+  inline-size: 32px;
+  block-size: 32px;
+  color: var(--text-2);
+}
+
+.small svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.handle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 26px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.heading {
+  padding: 12px 6px 4px;
+  color: var(--text-2);
+  font: 400 14px/1.6 var(--font-ui);
+}
+
+.footer {
+  display: grid;
+  flex: none;
+  padding: 10px 14px 14px;
+  border-block-start: 1px solid var(--line);
+}
+
+@media (pointer: coarse) {
+  .title,
+  .input,
+  .small,
+  .handle {
+    min-block-size: 42px;
+  }
+
+  .small,
+  .handle {
+    inline-size: 40px;
+  }
+}

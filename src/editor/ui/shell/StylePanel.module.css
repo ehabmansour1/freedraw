@@ -1,0 +1,194 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  inline-size: 100%;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.label,
+.group legend {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.label small {
+  display: block;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.choice [role='radiogroup'] {
+  padding: 2px;
+}
+
+.choice label {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 28px;
+  padding: 2px;
+}
+
+.turned svg {
+  scale: -1 1;
+}
+
+/* Lines and pen strokes need room to be told apart. */
+.wide.wide label > span:first-of-type,
+.wide.wide label svg {
+  inline-size: 27px;
+  block-size: 18px;
+}
+
+.wide label > span:first-of-type {
+  align-items: center;
+  justify-content: center;
+}
+
+.letters {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  display: flex;
+  justify-content: space-between;
+  inline-size: 100%;
+  margin-block-end: 5px;
+  padding: 0;
+}
+
+.now {
+  color: var(--ink);
+}
+
+.statuses {
+  display: flex;
+  justify-content: space-between;
+}
+
+.statuses button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 38px;
+  block-size: 30px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.statuses svg {
+  inline-size: 32px;
+  block-size: 24px;
+}
+
+.statuses button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+}
+
+.statuses button:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+@media (hover: hover) {
+  .statuses button:hover {
+    background: var(--hover);
+  }
+}
+
+/* Nine swatches in one line. */
+.colors > div {
+  gap: 4px;
+}
+
+.colors > div > div {
+  gap: 5px;
+}
+
+.colors span {
+  font-size: 13px;
+}
+
+.colors label {
+  inline-size: 23px;
+  block-size: 23px;
+  border-radius: 6px;
+}
+
+.arrange {
+  display: grid;
+  gap: 1px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--line);
+}
+
+.arrange > div {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.arrange button {
+  inline-size: 31px;
+  block-size: 31px;
+}
+
+.arrange button svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+/* Start is on the right while the board is shown in Arabic. */
+.arrange[data-board='ar'] > div:first-child button:nth-child(-n + 3) svg {
+  scale: -1 1;
+}
+
+@media (pointer: coarse) {
+  .rows {
+    gap: 10px;
+  }
+
+  .choice label {
+    min-block-size: 40px;
+  }
+
+  .statuses button {
+    inline-size: 46px;
+    block-size: 42px;
+  }
+
+  .colors label {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+
+  .arrange button {
+    inline-size: 42px;
+    block-size: 42px;
+  }
+}
+
+/* On a phone the nine colours share one line. */
+@media (pointer: coarse) and (max-width: 440px) {
+  .colors label {
+    inline-size: calc((100vw - 74px) / 9);
+  }
+}

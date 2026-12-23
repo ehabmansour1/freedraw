@@ -1,0 +1,28 @@
+.island {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  color: var(--ink);
+  background: var(--island);
+  border-radius: var(--r-island);
+  box-shadow: var(--shadow);
+}
+
+.column {
+  flex-direction: column;
+}
+
+.sep {
+  flex: none;
+  inline-size: 1px;
+  block-size: 22px;
+  margin-inline: 4px;
+  background: var(--line);
+}
+
+.column > .sep {
+  inline-size: 22px;
+  block-size: 1px;
+  margin: 4px 0;
+}

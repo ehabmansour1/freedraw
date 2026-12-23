@@ -1,0 +1,7 @@
+.tip {
+  padding-inline: 4px 10px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+}

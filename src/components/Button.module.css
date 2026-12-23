@@ -1,0 +1,95 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 38px;
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: 500 15px/1.35 var(--font-ui);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+
+.large {
+  min-block-size: 48px;
+  padding: 10px 24px;
+  font-size: 17px;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: -3px;
+}
+
+.icon svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.large .icon svg {
+  inline-size: 21px;
+  block-size: 21px;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.plain {
+  background: var(--island);
+  border-color: var(--field);
+}
+
+.danger {
+  background: var(--danger);
+  color: var(--island);
+}
+
+@media (hover: hover) {
+  .primary:hover {
+    background: color-mix(in srgb, var(--accent), var(--ink) 14%);
+  }
+
+  .danger:hover {
+    background: color-mix(in srgb, var(--danger), var(--ink) 16%);
+  }
+
+  .plain:hover,
+  .ghost:hover {
+    background: var(--hover);
+  }
+}
+
+.button:active {
+  translate: 0 1px;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-block-size: 44px;
+  }
+
+  .large {
+    min-block-size: 50px;
+  }
+}

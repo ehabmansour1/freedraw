@@ -1,0 +1,21 @@
+.chip {
+  font-size: 14px;
+}
+
+.label {
+  padding-inline: 6px 2px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-inline-start: 6px;
+  color: var(--text-2);
+}
+
+.chip button {
+  white-space: nowrap;
+}

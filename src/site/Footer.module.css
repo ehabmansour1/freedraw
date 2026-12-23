@@ -1,0 +1,38 @@
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 32px;
+  inline-size: 100%;
+  max-inline-size: 1240px;
+  margin-inline: auto;
+  padding: 28px 24px 36px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+}
+
+.links a {
+  padding-block: 8px;
+  color: var(--text-2);
+}
+
+.links a:hover {
+  color: var(--ink);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .footer {
+    padding-inline: 18px;
+  }
+}
