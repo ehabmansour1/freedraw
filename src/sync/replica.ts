@@ -210,10 +210,18 @@ function acknowledge(s: Slice, r: SyncResponse) {
   });
 }
 
+/**
+ * Viewers are not told what a deleted element said. What this device knows
+ * stands in for it, so that no merge meets an element with half its fields.
+ */
+const whole = (remote: El, known: El | null | undefined): El =>
+  remote.deleted && known?.type === remote.type ? ({ ...known, ...remote } as El) : remote;
+
 /** One row of the server, which is always the newest copy there is. */
-function receive(s: Slice, remote: El) {
-  const local = s.els.get(remote.id);
-  const p = s.pending.get(remote.id);
+function receive(s: Slice, row: El) {
+  const local = s.els.get(row.id);
+  const p = s.pending.get(row.id);
+  const remote = whole(row, p?.base ?? local);
   if (!p) {
     if (!sameCopy(local, remote)) s.setEl(remote);
     return;

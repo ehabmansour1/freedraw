@@ -3,7 +3,8 @@ import type { El, ShapeEl } from '@/engine/types';
 import { getDb } from '@/server/db';
 import { receipt } from '@/server/schema';
 import { Link, type Send } from '@/sync/link';
-import type { StoredBoard } from '@/sync/slice';
+import { settle } from '@/sync/replica';
+import { Slice, type StoredBoard } from '@/sync/slice';
 import type { SyncRequest, SyncResponse } from '@/sync/types';
 import { MemoryVault } from '@/sync/vault';
 import { SETTINGS, shape } from './server-kit';
@@ -171,6 +172,28 @@ async function finish(link: Link) {
 
 const takeAll = (request: SyncRequest): Reply => ({
   ok: true, data: { ...ANSWER, accepted: { elements: request.elements?.map(({ el }) => el.id) ?? [] } },
+});
+
+describe('a deletion without its content, as viewers get it', () => {
+  // The answer to a poll that also says: this link only shows the board from now on.
+  const answer = { rev: 9, elements: [{ id: 's1', type: 'shape', z: 'a0', version: 2, nonce: 5, updated: 2, deleted: true }],
+    title: 'لوحة', settings: SETTINGS, role: 'view', shareMode: 'view', peers: [] } as unknown as SyncResponse;
+  const receive = (local: El, base: El | null) => {
+    const pending = new Map(base ? [['s1', { base, sent: null, refused: null }]] : []);
+    const slice = new Slice(storedBoard('case', 'c', { title: 'لوحة' }), new Map([['s1', local]]), pending);
+    settle(slice, null, answer);
+    return slice.els.get('s1')!;
+  };
+  const known = shape('s1');
+
+  it('removes the element and keeps it whole on the device', () => {
+    expect(receive(known, null)).toEqual({ ...known, version: 2, nonce: 5, updated: 2, deleted: true });
+  });
+
+  it('does not tear holes into an element that was changed here meanwhile', () => {
+    const changed = shape('s1', { x: 77, version: 2, nonce: 8 });
+    expect(receive(changed, known)).toMatchObject({ ...changed, version: 3, nonce: expect.any(Number), deleted: false });
+  });
 });
 
 describe('large boards', () => {
