@@ -25,7 +25,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --grep @smoke
         env:
-          BASE_URL: https://freedraw-ar.vercel.app
+          BASE_URL: https://freedraws.vercel.app
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
