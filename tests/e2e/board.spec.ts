@@ -38,6 +38,16 @@ test('the paper is white on a dark device until somebody chooses otherwise', asy
   await expect(theme).toHaveAttribute('data-theme', 'dark');
 });
 
+test('typing in a box shows the outline of the box and none around the text', async ({ page }) => {
+  await newBoard(page);
+  await canvas(page).press('r');
+  await drag(page, [-120, -70], [120, 70]);
+  await page.keyboard.press('Enter');
+  const field = page.getByRole('textbox', { name: 'العنوان' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS('outline-style', 'none');
+});
+
 test('one undo takes back a box together with its title', async ({ page }) => {
   await newBoard(page);
   await expect(undo(page)).toBeDisabled();

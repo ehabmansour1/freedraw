@@ -8,7 +8,6 @@
   border: 0;
   border-radius: 0;
   background: none;
-  outline: none;
   resize: none;
   overflow: hidden;
   appearance: none;
@@ -21,6 +20,11 @@
   user-select: text;
   -webkit-user-select: text;
   touch-action: manipulation;
+}
+
+/* The element that is being written in has an outline already. The pseudo-class wins over the ring of globals.css. */
+.field:focus-visible {
+  outline: none;
 }
 
 .field::placeholder {
