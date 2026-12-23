@@ -1,3 +1,4 @@
+import { topModal } from '@/components/modals';
 import type { Command, Shortcut } from './commands/types';
 import { COMMANDS, runnable } from './commands';
 import { matches, readKey, type Pressed } from './commands/shortcuts';
@@ -49,7 +50,7 @@ export function listenForKeys(editor: Editor, env: () => EditorEnv, o: { embed?:
 
   const onKeyDown = (e: KeyboardEvent) => {
     // 229 is what a key looks like while an input method is composing.
-    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || topModal()) return;
     const s = editor.getState();
     // The presentation has keys of its own.
     if (s.mode === 'present') return;

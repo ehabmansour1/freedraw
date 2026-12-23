@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { Button, EmptyState, IconButton, LinkButton, Menu, SearchField, Segmented, type MenuItem } from '@/components';
+import { topModal } from '@/components/modals';
 import { useI18n } from '@/i18n';
 import { counted, DAYS } from '@/site/count';
 import { Header } from '@/site/Header';
@@ -132,7 +133,7 @@ function useSlashKey() {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Slash' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (e.code !== 'Slash' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || topModal()) return;
       if (e.target instanceof Element && e.target.closest('input:not([type=radio], [type=checkbox]), textarea, dialog, [popover]')) return;
       e.preventDefault();
       field.current?.focus();

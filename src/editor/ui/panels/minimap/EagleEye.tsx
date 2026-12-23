@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { topModal } from '@/components/modals';
 import { contentBox } from '@/editor/actions';
 import { readKey } from '@/editor/commands/shortcuts';
 import { useEditorApi } from '@/editor/context';
@@ -75,7 +76,7 @@ export function EagleEye() {
       if (e.key === 'Escape') fly(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.isComposing || e.defaultPrevented) return;
+      if (e.repeat || e.isComposing || e.defaultPrevented || topModal()) return;
       const { mode, editing } = editor.getState();
       if (mode === 'present' || editing || usePanels.getState().open === 'replay') return;
       const target = e.target instanceof Element ? e.target : null;

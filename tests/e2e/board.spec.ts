@@ -114,6 +114,38 @@ test('two people draw on one board through a link, and a closed link stays close
   }
 });
 
+test('an earlier version comes back, and so does what was drawn since', async ({ page }) => {
+  await signUp(page, newPerson());
+  await newBoard(page);
+  await box(page, [160, 0], 'من قبل');
+  const history = async () => {
+    await page.getByRole('button', { name: 'القائمة' }).click();
+    await page.getByRole('menuitem', { name: /سجل النسخ/ }).click();
+    return page.getByRole('dialog', { name: 'سجل النسخ' });
+  };
+  let dialog = await history();
+  await dialog.getByRole('textbox').fill('النسخة الأولى');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('حُفظت نسخة باسم').last()).toBeVisible();
+  // The crash this test is for only came when no other message was on the screen.
+  await page.getByRole('button', { name: 'إخفاء', exact: true }).click();
+  // The focus went with the message, and the box behind the dialog is still selected.
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expectOnBoard(page, 'من قبل');
+  await box(page, [-200, 120], 'من بعد');
+
+  dialog = await history();
+  await dialog.getByRole('button', { name: /النسخة الأولى/ }).click();
+  await dialog.getByRole('button', { name: 'العودة إلى هذه النسخة' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('عادت اللوحة إلى النسخة السابقة').last()).toBeVisible();
+  await expectOnBoard(page, 'من قبل');
+  await undo(page).first().click();
+  await expectOnBoard(page, 'من بعد');
+});
+
 test('the whole board turns into English and back', async ({ page }) => {
   await newBoard(page, '?template=workflow');
   const languages = page.getByRole('radiogroup', { name: /لغة/ });

@@ -1,4 +1,5 @@
 import type { Pt } from '@/engine/types';
+import { topModal } from '@/components/modals';
 import { toast } from '@/components/toast';
 import { fitted } from './actions/sizing';
 import { makeEl } from './actions/make';
@@ -178,9 +179,9 @@ export async function addImage(editor: Editor, blob: Blob, at: Pt = dropPoint(ed
 
 const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable=false])';
 
-/** Somebody is typing, or has marked words of the page to copy. */
+/** Somebody is typing, is in a dialog, or has marked words of the page to copy. */
 const busy = (e: Event) =>
-  e.defaultPrevented || (e.target instanceof Element && !!e.target.closest(TYPING)) || !!window.getSelection()?.toString();
+  e.defaultPrevented || !!topModal() || (e.target instanceof Element && !!e.target.closest(TYPING)) || !!window.getSelection()?.toString();
 
 const canEdit = (editor: Editor) => editor.getState().mode === 'edit';
 

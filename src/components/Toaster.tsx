@@ -70,7 +70,9 @@ function Stack({ toasts }: { toasts: readonly Toast[] }) {
   // The top layer keeps messages above menus and above a full-screen presentation.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!any || !el) return;
+    // A message that comes while its dialog closes is still inside it, and the dialog has left the
+    // page already. The next moment it moves to the page, which makes this component anew.
+    if (!any || !el?.isConnected) return;
     el.showPopover();
     return () => el.hidePopover();
   }, [any]);

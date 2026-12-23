@@ -10,6 +10,7 @@ const change = (next: readonly HTMLDialogElement[]) => {
 
 export const pushModal = (el: HTMLDialogElement) => change([...stack, el]);
 export const dropModal = (el: HTMLDialogElement) => change(stack.filter((d) => d !== el));
+/** While one is open, keys belong to it. When its focused control goes away they arrive at the page. */
 export const topModal = () => stack.at(-1) ?? null;
 export function onModals(fn: () => void) {
   listeners.add(fn);
