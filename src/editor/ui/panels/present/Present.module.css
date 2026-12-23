@@ -128,7 +128,7 @@
   inset-block-start: 42%;
   inset-inline: 24px;
   color: var(--text-2);
-  font: 400 24px/1.5 var(--font-hand);
+  font: 500 20px/1.6 var(--font-ui);
   text-align: center;
   pointer-events: none;
 }
@@ -258,7 +258,7 @@
 }
 
 .overview h2 {
-  font-size: 26px;
+  font-size: 21px;
 }
 
 .grid {

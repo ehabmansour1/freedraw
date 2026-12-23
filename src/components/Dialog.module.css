@@ -60,9 +60,7 @@
   /* The end side is for the close button. */
   padding-block: 16px 6px;
   padding-inline: 22px 60px;
-  font-size: 23px;
-  /* Patrick Hand has no bold; a faked one looks smudged. */
-  font-synthesis-weight: none;
+  font-size: 19px;
 }
 
 .body {

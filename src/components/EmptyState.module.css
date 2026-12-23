@@ -37,9 +37,7 @@
 }
 
 .title {
-  font-size: 26px;
-  /* Patrick Hand has no bold; a faked one looks smudged. */
-  font-synthesis-weight: none;
+  font-size: 21px;
 }
 
 .text {

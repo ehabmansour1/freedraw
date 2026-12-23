@@ -38,7 +38,7 @@
 .header h2 {
   flex: 1;
   min-inline-size: 0;
-  font-size: 20px;
+  font-size: 17px;
 }
 
 .header button {

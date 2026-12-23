@@ -19,7 +19,7 @@
 }
 
 .top h1 {
-  font-size: 42px;
+  font-size: 32px;
 }
 
 .new {
@@ -122,7 +122,7 @@
   border: 2.5px dashed var(--accent);
   border-radius: 24px 18px 26px 16px;
   background: var(--island);
-  font: 700 26px/1.5 var(--font-hand);
+  font: 700 22px/1.6 var(--font-ui);
 }
 
 @media (max-width: 720px) {
@@ -131,7 +131,7 @@
   }
 
   .top h1 {
-    font-size: 36px;
+    font-size: 28px;
   }
 
   .notice {

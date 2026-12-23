@@ -38,7 +38,7 @@ Taken from the hand-drawn process map the project grew from: white dotted paper,
 wobbly double strokes, slanted hachure fills, slightly tilted notes, white
 floating *islands* (radius 10, `0 1px 5px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.05)`),
 Open Color pastels. Ink `#1e1e1e`, active `#e7f5ff` on `#1864ab`, hover `#f1f3f5`.
-Headings: Aref Ruqaa (Arabic) with Patrick Hand (Latin). Interface and body: Tajawal.
+Interface, headings included: Thmanyah Sans where the device has it, otherwise IBM Plex Sans Arabic (the licence of Thmanyah does not allow serving its files). The name of the app and the drawings: Aref Ruqaa (Arabic) with Patrick Hand (Latin), and Tajawal for smaller text on the board.
 Tokens live in `src/app/globals.css`; components use CSS modules and tokens only.
 
 ## Modules

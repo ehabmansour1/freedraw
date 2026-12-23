@@ -26,7 +26,9 @@
   --r-control: 7px;
   --gap: 14px;
 
-  --font-ui: 'Tajawal', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  /* Thmanyah may not be served from here, so it is used where it is installed. Plex is its closest open relative. */
+  --font-ui: 'Thmanyah Sans', 'Thmanyah sans 1.2', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  /* The name of the app and whatever is drawn. */
   --font-hand: 'Patrick Hand', 'Aref Ruqaa', 'Tajawal', Tahoma, cursive;
   --font-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
 
@@ -108,11 +110,8 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--font-hand);
   font-weight: 700;
-  line-height: 1.35;
-  /* Patrick Hand has no bold; a faked one looks smudged. */
-  font-synthesis-weight: none;
+  line-height: 1.4;
   text-wrap: balance;
 }
 

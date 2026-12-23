@@ -34,12 +34,12 @@ export const homeMetadata = (lang: Lang): Metadata => ({
 
 /* What the first screen is written with. */
 const FONTS: Record<Lang, string[]> = {
-  ar: ['aref-ruqaa-arabic-700-normal', 'tajawal-arabic-400-normal', 'tajawal-arabic-500-normal'],
-  en: ['patrick-hand-latin-400-normal', 'tajawal-latin-400-normal', 'tajawal-latin-500-normal'],
+  ar: ['arabic-700', 'arabic-400', 'arabic-500'],
+  en: ['latin-700', 'latin-400', 'latin-500'],
 };
 
 export function HomePage({ lang }: { lang: Lang }) {
-  for (const name of FONTS[lang]) preload(`/fonts/${name}.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  for (const name of FONTS[lang]) preload(`/fonts/ibm-plex-sans-arabic-${name}-normal.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   const site = publicUrl();
   const facts = {
     '@context': 'https://schema.org',
