@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { reachable, type Caller } from './access';
 import { getDb } from './db';
 import { HttpError } from './errors';
@@ -68,13 +68,14 @@ async function dropUnusedFiles(boardId: string): Promise<void> {
         select f.value from version, json_each(version.files) as f where version.drawing_id = ${boardId})`);
 }
 
+/** An empty board has no picture: the last one would show what was deleted. */
 export async function readThumb(boardId: string, who: Caller): Promise<Picture> {
   const db = await getDb();
   const [row] = await db
     .select({ mime: thumb.mime, data: thumb.data })
     .from(thumb)
     .innerJoin(drawing, eq(drawing.id, thumb.drawingId))
-    .where(reachable(boardId, who));
+    .where(and(reachable(boardId, who), gt(drawing.count, 0)));
   if (!row) throw new HttpError(404, 'not_found');
   return toPicture(row);
 }

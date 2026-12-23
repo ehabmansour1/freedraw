@@ -22,6 +22,7 @@ export interface Cursor {
 export interface PageRow {
   id: string;
   rev: number;
+  deleted: boolean;
   data: string;
   /** Rows after the cursor, also those that did not fit. */
   total: number;
@@ -45,6 +46,7 @@ export function pageOf(db: Db, which: SQL | undefined, { since, after }: Cursor)
     .select({
       id: element.id,
       rev: element.rev,
+      deleted: element.deleted,
       data: element.data,
       before: sql<number>`sum(${bytes}) over (order by ${element.rev}, ${element.id}) - ${bytes}`.as('before'),
       total: sql<number>`count(*) over ()`.as('total'),
@@ -53,7 +55,7 @@ export function pageOf(db: Db, which: SQL | undefined, { since, after }: Cursor)
     .where(and(eq(element.drawingId, boardId(which)), next))
     .as('page');
   return db
-    .select({ id: rows.id, rev: rows.rev, data: rows.data, total: rows.total })
+    .select({ id: rows.id, rev: rows.rev, deleted: rows.deleted, data: rows.data, total: rows.total })
     .from(rows)
     .where(sql`${rows.before} < ${PAGE_BYTES}`)
     .orderBy(rows.rev, rows.id);

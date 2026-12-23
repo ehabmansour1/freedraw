@@ -75,11 +75,13 @@ function toItem(b: StoredBoard, { pictures }: ListState): BoardItem {
   const own = pictures.get(b.key);
   // The picture on this device is right as long as nobody else sent a later one.
   const local = own && (own.rev === null || own.rev === thumbRev || !thumbRev);
+  const count = newer ? listed.count : b.count;
+  const picture = local ? own.url : thumbRev ? `${boardPath(b)}/thumb?v=${thumbRev}` : null;
   return {
-    id, title, createdAt, starred, trashedAt, shareMode, shareToken,
-    count: newer ? listed.count : b.count,
+    id, title, createdAt, starred, trashedAt, shareMode, shareToken, count,
     updatedAt: Math.max(b.updatedAt, listed?.updatedAt ?? 0),
-    thumb: local ? own.url : thumbRev ? `${boardPath(b)}/thumb?v=${thumbRev}` : null,
+    // Nobody draws a picture of an emptied board, so the last one still shows what was there.
+    thumb: count ? picture : null,
     place: b.scope === DEVICE ? 'device' : 'account',
     pending: b.scope !== DEVICE && isPending(b),
   };

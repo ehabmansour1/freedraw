@@ -64,12 +64,15 @@ describe('the list of boards', () => {
   });
 
   it('prefers the picture of this device until somebody else sends a later one', () => {
-    const thumb = (thumbRev: number, rev: number | null) =>
-      select(list([board('a', { thumbRev })], { pictures: new Map([['user:1/a', { url: 'blob:here', rev }]]) }), { view: 'all', q: '' })[0].thumb;
+    const thumb = (thumbRev: number, rev: number | null, count = 1) =>
+      select(list([board('a', { thumbRev, count })], { pictures: new Map([['user:1/a', { url: 'blob:here', rev }]]) }), { view: 'all', q: '' })[0].thumb;
     expect(thumb(0, null)).toBe('blob:here');
     expect(thumb(7, null)).toBe('blob:here');
     expect(thumb(7, 7)).toBe('blob:here');
     expect(thumb(9, 7)).toBe('/api/drawings/a/thumb?v=9');
+    // The last picture of an emptied board shows what was deleted.
+    expect(thumb(7, 7, 0)).toBeNull();
+    expect(thumb(9, 7, 0)).toBeNull();
   });
 });
 

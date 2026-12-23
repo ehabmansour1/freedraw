@@ -123,10 +123,26 @@ describe('thumbnails', () => {
     const fallback = await preview();
     expect(fallback.headers.get('content-type')).toBe('image/webp');
     expect((await bytesOf(fallback)).length).toBeGreaterThan(10_000);
+    await owner.sync(id, { elements: [shape('a')] });
     await owner.raw('PUT', `/api/drawings/${id}/thumb`, JPEG);
     const res = await preview();
     expect(await bytesOf(res)).toEqual(JPEG);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
     expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('is not shown any more once everything on the board is deleted', async () => {
+    const viewer = new Visitor(await owner.share(id, 'view'));
+    const saved = async () => [
+      await bytesOf(await new Visitor().raw('GET', `/api/share/${viewer.token}/image`)),
+      (await viewer.raw('GET', `/api/drawings/${id}/thumb`)).status,
+    ];
+    await owner.sync(id, { elements: [shape('a')] });
+    await owner.raw('PUT', `/api/drawings/${id}/thumb`, JPEG);
+    expect(await saved()).toEqual([JPEG, 200]);
+    await owner.sync(id, { since: 1, elements: [shape('a', { version: 2, deleted: true })] });
+    const [preview, status] = await saved();
+    expect(preview).not.toEqual(JPEG);
+    expect(status).toBe(404);
   });
 });

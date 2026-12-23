@@ -47,15 +47,16 @@ export async function findShare(token: string): Promise<ShareInfo | null> {
   };
 }
 
-/** Thumbnail of a shared board. `found` is false for a dead link, `picture` null when none is saved. */
+/** Thumbnail of a shared board. `found` is false for a dead link, `picture` null when there is none to show. */
 export async function findSharePicture(token: string): Promise<{ found: boolean; picture: Picture | null }> {
   const db = await getDb();
   const [row] = await db
-    .select({ mime: thumb.mime, data: thumb.data })
+    .select({ count: drawing.count, mime: thumb.mime, data: thumb.data })
     .from(drawing)
     .leftJoin(thumb, eq(thumb.drawingId, drawing.id))
     .where(sharedBy(token));
   if (!row) return { found: false, picture: null };
-  if (!row.mime || !row.data) return { found: true, picture: null };
+  // The last picture of an emptied board would show what was deleted.
+  if (!row.count || !row.mime || !row.data) return { found: true, picture: null };
   return { found: true, picture: { mime: row.mime, data: new Uint8Array(row.data) } };
 }

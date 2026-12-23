@@ -261,6 +261,38 @@ describe('presence', () => {
   });
 });
 
+describe('what was deleted', () => {
+  const SECRET = 'سر 99999';
+  const secrets = EVERY_TYPE.map((el) => ({ ...el, link: 'https://example.com/99999' }) as El);
+  const secret = shape('secret', { title: { ar: SECRET, en: SECRET } });
+  const gone = (els: El[]) => els.map((el) => ({ ...el, version: el.version + 1, deleted: true }) as El);
+
+  it('reaches the viewers of a link as a bare id', async () => {
+    await owner.sync(id, { elements: [...secrets, secret, shape('stays')] });
+    const viewer = new Visitor(await owner.share(id, 'view'));
+    expect(JSON.stringify((await viewer.sync(id, {})).data)).toContain(SECRET);
+    await owner.sync(id, { since: 1, elements: gone([...secrets, secret]) });
+
+    // Somebody who has the board open, and somebody who opens it now.
+    for (const since of [1, 0]) {
+      const { data } = await viewer.sync(id, { client: `tab-${since}`, since });
+      expect(data.elements.filter((el) => el.deleted)).toHaveLength(secrets.length + 1);
+      expect(data.elements.filter((el) => !el.deleted).map((el) => el.id)).toEqual(since ? [] : ['stays']);
+      for (const el of data.elements) {
+        if (el.deleted) expect(Object.keys(el).sort()).toEqual(['deleted', 'id', 'nonce', 'type', 'updated', 'version', 'z']);
+      }
+      expect(JSON.stringify(data)).not.toContain('99999');
+    }
+  });
+
+  it('stays whole for people who can edit, because undo and merging need it', async () => {
+    await owner.sync(id, { elements: [secret] });
+    const editor = new Visitor(await owner.share(id, 'edit'));
+    await owner.sync(id, { since: 1, elements: gone([secret]) });
+    expect((await editor.sync(id, {})).data.elements).toEqual(gone([secret]));
+  });
+});
+
 describe('forgetting old deletions', () => {
   it('sends the whole board to a client that slept through them', async () => {
     const start = Date.now();

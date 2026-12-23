@@ -211,6 +211,15 @@ interface Outcome {
   rejected?: RejectedElement[];
 }
 
+/**
+ * What a viewer learns about a deletion: which element goes, not what it said.
+ * The row itself stays whole, because undo and merging need it.
+ */
+function bareDeletion(data: string): string {
+  const { id, type, z, version, nonce, updated } = JSON.parse(data) as El;
+  return JSON.stringify({ id, type, z, version, nonce, updated, deleted: true });
+}
+
 /** Builds the SyncResponse as text: stored elements are JSON already and can be many. */
 function answer({ board, role, reset, rows, peers, accepted, conflicts = [], rejected }: Outcome): string {
   let room = PAGE_BYTES;
@@ -222,9 +231,10 @@ function answer({ board, role, reset, rows, peers, accepted, conflicts = [], rej
   let last: PageRow | undefined;
   let read = 0;
   for (const row of rows) {
+    const data = row.deleted && role === 'view' ? bareDeletion(row.data) : row.data;
     const twice = known.has(row.id) && sent.length === conflicts.length;
-    if (!twice && read && (room -= Buffer.byteLength(row.data)) <= 0) break;
-    if (!twice) page.push(row.data);
+    if (!twice && read && (room -= Buffer.byteLength(data)) <= 0) break;
+    if (!twice) page.push(data);
     last = row;
     read++;
   }

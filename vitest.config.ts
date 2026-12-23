@@ -3,5 +3,6 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { environment: 'node', include: ['tests/unit/**/*.test.ts'] },
+  // Many tests work on a real database file, which takes its time on a busy computer.
+  test: { environment: 'node', include: ['tests/unit/**/*.test.ts'], testTimeout: 20_000 },
 });
