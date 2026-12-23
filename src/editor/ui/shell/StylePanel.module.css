@@ -3,6 +3,9 @@
   flex-direction: column;
   gap: 7px;
   inline-size: 100%;
+  /* A drag that starts beside a slider must not mark the labels. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .row {

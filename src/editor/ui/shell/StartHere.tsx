@@ -8,10 +8,10 @@ import { CommandIcon } from './icons';
 import { useCommand } from './use-command';
 import s from './StartHere.module.css';
 
-/** First words on an empty board. They give way to the first line somebody draws. */
+/** First words on an empty board. They give way as soon as somebody takes a tool to draw with. */
 export function StartHere() {
   const { t } = useI18n();
-  const empty = useEditor((st) => !els(st).length && !st.editing);
+  const empty = useEditor((st) => (st.tool === 'select' || st.tool === 'hand') && !st.editing && !els(st).length);
   const templates = useCommand('templates');
   const diagram = useCommand('diagram');
   if (!empty) return null;

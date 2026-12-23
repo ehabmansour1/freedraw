@@ -134,6 +134,9 @@ function Sharing({ board, prepare, onChange }: Pick<ShareDialogProps, 'board' | 
       <p className={s.note} aria-live="polite">
         {refused ? (
           <span className={s.wrong}>{refusalText(refused, lang)}</span>
+        ) : wanted === 'off' ? (
+          // Never says that a board is private before it is.
+          t('جارٍ إيقاف الرابط…', 'Stopping the link…')
         ) : mode === 'off' ? (
           t('اللوحة لك وحدك.', 'Only you can open the board.')
         ) : mode === 'view' ? (
