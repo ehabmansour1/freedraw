@@ -8,7 +8,7 @@ import type { Binding, El, FrameEl, LineEl, Pt, ShapeEl } from '@/engine/types';
 import { checkFields, withContent } from './content';
 import { mustLieIn } from './frame';
 import type { ItemChange } from './items';
-import { bendBeside, holdOn, lineThrough, pointsOf, strokeThrough, type Side } from './path';
+import { bendAround, bendBeside, holdOn, lineThrough, pointsOf, strokeThrough, type Side } from './path';
 import { Problem } from './problem';
 
 /** Changes items that are on the board, the way somebody would by hand. */
@@ -119,6 +119,10 @@ function route(editor: Editor, line: LineEl, { from, to, from_side, to_side, poi
   const next: LineEl = { ...still, ...lineThrough(way), start, end: stop, bend: points !== undefined || elsewhere ? 0 : still.bend };
   // Without this it would hide an arrow that connects the same two items.
   if (elsewhere && way.length === 2) next.bend = bendBeside(next, els(s).filter((el) => el.type === 'line' && el.id !== line.id) as LineEl[]);
+  if (start && stop && points === undefined) {
+    const bend = bendAround(next, elBox(need(editor, start.id), resolve), elBox(need(editor, stop.id), resolve));
+    if (bend && Math.sign(next.bend) !== Math.sign(bend)) next.bend = bend;
+  }
   s.put(rehomed(s, [next]));
 }
 

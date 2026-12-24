@@ -115,7 +115,7 @@ export function BoardsPage() {
         ) : loading ? (
           <Waiting />
         ) : (
-          <Nothing view={view} q={q.trim()} failed={error} guest={account === null} onClear={() => setQ('')} />
+          <Nothing view={view} q={q.trim()} failed={error} onClear={() => setQ('')} />
         )}
         {at === 'end' && !loading && notice}
       </main>
@@ -159,7 +159,7 @@ function Waiting() {
   );
 }
 
-function Nothing({ view, q, failed, guest, onClear }: { view: View; q: string; failed: boolean; guest: boolean; onClear: () => void }) {
+function Nothing({ view, q, failed, onClear }: { view: View; q: string; failed: boolean; onClear: () => void }) {
   const { t } = useI18n();
   if (q) {
     return (
@@ -174,11 +174,7 @@ function Nothing({ view, q, failed, guest, onClear }: { view: View; q: string; f
     return (
       <EmptyState
         title={t('المهملات فارغة', 'The trash is empty')}
-        text={
-          guest
-            ? t(`ما تحذفه يبقى هنا ${counted(TRASH_DAYS, 'ar', DAYS)}، ثم يُحذف نهائيًا.`, `What you delete stays here for ${counted(TRASH_DAYS, 'en', DAYS)}, then it is gone for good.`)
-            : t('ما تحذفه يبقى هنا حتى تحذفه نهائيًا.', 'What you delete stays here until you delete it for good.')
-        }
+        text={t(`ما تحذفه يبقى هنا ${counted(TRASH_DAYS, 'ar', DAYS)}، ثم يُحذف نهائيًا.`, `What you delete stays here for ${counted(TRASH_DAYS, 'en', DAYS)}, then it is gone for good.`)}
       />
     );
   }

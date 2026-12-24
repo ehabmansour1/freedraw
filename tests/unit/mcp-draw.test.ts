@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { resolveLine } from '@/engine/connect';
 import type { LineEl, NoteEl, PenEl, ShapeEl, TableEl } from '@/engine/types';
 import { blank, draw, inside, stored, type Assistant, type Placed } from './mcp-kit';
 import { freshDatabase } from './server-kit';
@@ -156,6 +157,24 @@ describe('arrows', () => {
     await ai.call('edit_items', { board, changes: [{ id: arrow.id, to: b }] });
     const moved = await line(ai, board, arrow.id);
     expect([moved.pts.length, moved.bend, moved.end!.id]).toEqual([4, 0, b]);
+  });
+
+  it.each([['bottom', 1], ['top', -1]] as const)('go around the items they leave and enter at the %s, in both directions', async (side, out) => {
+    const { ai, board, a, b } = await three();
+    const there = { type: 'arrow', from_side: side, to_side: side };
+    const { items } = await draw(ai, board, [{ type: 'arrow', from: a, to: b }, { ...there, from: a, to: b }, { ...there, from: b, to: a }]);
+    const { items: [plain] } = await draw(ai, board, [{ type: 'arrow', from: b, to: a }]);
+    await ai.call('edit_items', { board, changes: [{ id: plain.id, from_side: side, to_side: side }] });
+    const now = await stored(ai, board);
+    const reach = [items[1], items[2], plain].map(({ id }) => {
+      const ys = resolveLine(now[id] as LineEl, (one) => now[one]).points.map((p) => p.y);
+      const edge = side === 'top' ? now[a].y : now[a].y + now[a].h;
+      expect(Math.min(...ys.map((y) => (y - edge) * out)), id).toBeGreaterThan(-1);
+      return Math.max(...ys.map((y) => (y - edge) * out));
+    });
+    expect(Math.min(...reach)).toBeGreaterThan(20);
+    expect(Math.abs(reach[0] - reach[1])).toBeGreaterThan(20);
+    expect((now[items[0].id] as LineEl).bend).toBe(0);
   });
 
   it('stay where they were drawn when they are let go', async () => {

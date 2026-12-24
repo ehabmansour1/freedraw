@@ -13,7 +13,7 @@ import { around, besideItem, cornerFor, FRAME, inRows } from './flow';
 import { growFrame, mustLieIn, saysGrown } from './frame';
 import type { NewItem } from './items';
 import { mainBox } from './outline';
-import { APART, bendBeside, bendSign, holdOn, lineThrough, pairOf, strokeThrough } from './path';
+import { APART, bendAround, bendBeside, bendSign, holdOn, lineThrough, pairOf, strokeThrough } from './path';
 import { Problem } from './problem';
 import { newWords } from './words';
 
@@ -218,10 +218,19 @@ class Sheet {
     const direct = (line: LineEl) => line.pts.length <= 4;
     const there = els(this.editor.getState()).filter((el) => el.type === 'line').filter(direct);
     const done: LineEl[] = [];
+    // Those that go around the two items are out of the way of the others.
+    const around = new Map<LineEl, number>();
+    for (const { item, el } of arrows) {
+      if (item.from === undefined || item.to === undefined) continue;
+      const nth = [...around.keys()].filter((line) => pairOf(line) === pairOf(el) && line.start!.fx === el.start!.fx && line.start!.fy === el.start!.fy).length;
+      const bend = bendAround(el, this.box(item.from), this.box(item.to), nth);
+      if (bend) around.set(el, bend);
+    }
     return arrows.map(({ item, el }) => {
       const pair = pairOf(el);
       if (!pair || !direct(el)) return { item, el };
-      const same = arrows.map((a) => a.el).filter((line) => direct(line) && pairOf(line) === pair);
+      if (around.has(el)) return { item, el: { ...el, bend: around.get(el)! } };
+      const same = arrows.map((a) => a.el).filter((line) => direct(line) && pairOf(line) === pair && !around.has(line));
       // New ones part evenly. One that is there stays as it is, and the new ones keep off it.
       const alone = !there.some((line) => pairOf(line) === pair);
       const bend = alone ? bendSign(el) * (same.indexOf(el) - (same.length - 1) / 2) * APART : bendBeside(el, [...there, ...done]);

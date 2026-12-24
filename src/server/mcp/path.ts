@@ -1,5 +1,5 @@
 import { pointsBox } from '@/engine/geometry';
-import type { Binding, Lang, LineEl, PenEl, Pt } from '@/engine/types';
+import type { Binding, Box, Lang, LineEl, PenEl, Pt } from '@/engine/types';
 
 /** Where arrows and pen strokes run, from points as they lie on the board. */
 
@@ -36,6 +36,21 @@ export function bendBeside(line: LineEl, others: LineEl[]): number {
     if (!used.some((one) => Math.abs(one - bend) < APART - 1)) return bend ? bend * bendSign(line) : 0;
   }
   return 0;
+}
+
+/**
+ * The bend of a curve that leaves one item and enters the other on the same
+ * side, such as from bottom to bottom: away from both, or it would run through
+ * them. 0 when the sides do not ask for that. `nth` counts such curves between
+ * the same two items.
+ */
+export function bendAround({ start, end, routing, pts }: LineEl, a: Box, b: Box, nth = 0): number {
+  if (!start || !end || routing !== 'curve' || pts.length > 4 || start.fx !== end.fx || start.fy !== end.fy) return 0;
+  const out = { x: start.fx * 2 - 1, y: start.fy * 2 - 1 };
+  const way = { x: b.x + b.w * end.fx - a.x - a.w * start.fx, y: b.y + b.h * end.fy - a.y - a.h * start.fy };
+  // A bend counts to the right of the way from start to end.
+  const right = (way.x * out.y - way.y * out.x) / (Math.hypot(way.x, way.y) || 1);
+  return Math.abs(right) < 0.5 ? 0 : Math.sign(right) * APART * (nth + 1);
 }
 
 export const SIDES = ['middle', 'top', 'bottom', 'start', 'end'] as const;
