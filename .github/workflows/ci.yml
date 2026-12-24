@@ -4,9 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  # For a browser test that fails now and then: runs it many times and keeps the recordings.
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Part of the name of the browser test
+        required: true
+      times:
+        description: How often
+        default: '30'
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.test }}
   cancel-in-progress: true
 
 permissions:
@@ -14,6 +23,7 @@ permissions:
 
 jobs:
   check:
+    if: github.event_name != 'workflow_dispatch'
     name: Types, lint and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -41,14 +51,17 @@ jobs:
         run: |
           node scripts/serve-local.mjs 3200 > server.log 2>&1 &
           timeout 60 bash -c 'until curl -sf -o /dev/null http://localhost:3200/; do sleep 1; done'
-      - run: npm run e2e
+      - run: npm run e2e -- ${TEST:+--grep "$TEST" --repeat-each "$TIMES"}
         env:
           BASE_URL: http://localhost:3200
+          TEST: ${{ inputs.test }}
+          TIMES: ${{ inputs.times }}
       - name: Server log
         if: failure()
         run: tail -100 server.log
+      # Also after a test that only passed at the second try.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: playwright-report
