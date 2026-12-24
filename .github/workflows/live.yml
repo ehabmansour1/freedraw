@@ -1,7 +1,8 @@
 name: Live site
 
 # Vercel reports a finished deployment as a commit status. Then two people sign
-# up on the live site, draw together, and delete their accounts again.
+# up on the live site, draw together, and delete their accounts again. What only
+# the hosting can break is tried, too: a large answer and the reader for PDF files.
 on:
   status:
   workflow_dispatch:

@@ -5,7 +5,7 @@ import { newPerson } from './helpers';
  * What unit tests cannot see: between a route and the browser, Next still
  * changes headers and packs the answer.
  */
-test('a stored version of 5 MB arrives in the browser as readable JSON', async ({ page, baseURL }) => {
+test('a stored version of 5 MB arrives in the browser as readable JSON @smoke', async ({ page, baseURL }) => {
   const person = newPerson();
   const headers = { origin: baseURL! };
   const post = async (path: string, data: unknown) => {

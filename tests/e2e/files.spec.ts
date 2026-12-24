@@ -117,7 +117,7 @@ test('an Arabic PDF opens as pages that look like the original', async ({ page }
   await expectOnBoard(page, 'صفحة 30');
 });
 
-test('scanned pages are not empty, under the policy of the published site', async ({ page }) => {
+test('scanned pages are not empty, under the policy of the published site @smoke', async ({ page }) => {
   // The development server allows eval, and with it WebAssembly. The published site does not.
   await page.route('**/pdf.worker*', async (route) => {
     const response = await route.fetch();
