@@ -108,10 +108,10 @@ test('a board is shown inside a chat @smoke', async ({ page, baseURL }) => {
   await page.mouse.move(400, 200);
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
-  if (SHOTS) {
-    await page.evaluate(() => scrollTo(0, 0));
-    await page.screenshot({ path: `${SHOTS}/chat.jpg`, type: 'jpeg', quality: 80 });
-  }
+  // And back, as a person does: not every Chrome scrolls the page around a sealed frame to a button in it.
+  await page.mouse.wheel(0, -1000);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat.jpg`, type: 'jpeg', quality: 80 });
   await inside.getByRole('button', { name: 'Open in freedraw' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { log: { method?: string; params?: { url?: string } }[] }).log.find((m) => m.method === 'ui/open-link')?.params?.url)).toBe(`${baseURL}/d/${board}`);
   expect(errors).toEqual([]);
