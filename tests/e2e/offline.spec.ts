@@ -4,6 +4,8 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
  * The app itself without a connection. service-worker.spec.ts checks the worker alone.
  *
  * Meant for a production build:  BASE_URL=http://localhost:3000 npx playwright test offline
+ * The live site is asked as well: its files once had other addresses than those
+ * of a local build, and the worker found none of them.
  * It runs against `npm run dev` as well, with two crutches. Pages of the
  * development server do not start without its web socket, so there only the
  * requests are cut off. And each copy of such a page starts only once, so
@@ -64,7 +66,7 @@ async function renew(page: Page, context: BrowserContext, dev: boolean, shell: s
   );
 }
 
-test('every page of the app opens without a connection', async ({ page, context }) => {
+test('every page of the app opens without a connection @smoke', async ({ page, context }) => {
   const { dev } = await ready(page);
   await goOffline(page, context, dev);
   for (const path of ['/boards', '/open', '/login']) {
@@ -73,6 +75,12 @@ test('every page of the app opens without a connection', async ({ page, context 
     await expect(heading(page)).not.toHaveText(OFFLINE);
     // Not only shown: the page has started.
     await expect.poll(() => heading(page).evaluate((el) => Object.keys(el).some((key) => key.startsWith('__react')))).toBe(true);
+    // In the same font as with a connection. The stand-in of next/font is Arial, which not every computer has.
+    const faces = await page.evaluate(async () => {
+      const names = getComputedStyle(document.body).fontFamily.split(',').filter((name) => !name.includes('Fallback'));
+      return (await document.fonts.load(`16px ${names.join()}`, 'سبورة')).map((face) => face.status);
+    });
+    expect(faces).toContain('loaded');
   }
 });
 
@@ -107,7 +115,7 @@ test('a board can be opened, changed, closed and found again without a connectio
   await expect(undo).toBeEnabled();
 });
 
-test('new boards and files open without a connection, with parts of the app nobody has used yet', async ({ page, context }) => {
+test('new boards and files open without a connection, with parts of the app nobody has used yet @smoke', async ({ page, context }) => {
   const { dev } = await ready(page);
   await goOffline(page, context, dev);
   await page.goto('/new');

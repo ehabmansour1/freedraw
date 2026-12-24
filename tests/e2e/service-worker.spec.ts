@@ -65,10 +65,10 @@ test('opens every page of the app without a connection, with parts nobody has lo
   for (const [path, name] of [['/boards?source=pwa', '/boards'], ['/new?template=map', '/new'], ['/d/abc', '/draw'], ['/login', '/login'], ['/open', '/open']]) {
     await page.goto(site.url + path);
     expect(await shown(page)).toEqual({ page: name, build: 'one' });
-    expect(await page.evaluate(() => (self as unknown as { loaded: string[] }).loaded)).toContain('/_next/static/chunks/one-main.js');
+    expect(await page.evaluate(() => (self as unknown as { loaded: string[] }).loaded)).toContain('/_next/static/immutable/chunks/one-main.js');
   }
-  expect(await text(page, '/_next/static/chunks/one-lazy.js')).toContain('200');
-  expect(await text(page, '/_next/static/chunks/one-client.js')).toContain('200');
+  expect(await text(page, '/_next/static/immutable/chunks/one-lazy.js')).toContain('200');
+  expect(await text(page, '/_next/static/immutable/chunks/one-client.js')).toContain('200');
   expect(await text(page, '/fonts/hand.woff2')).toBe('200 bytes');
   // Page data fails at once, so the router opens the cached page instead.
   expect(await text(page, '/boards?_rsc=1', { rsc: '1' })).toBe('failed');
@@ -117,11 +117,11 @@ test('never stores redirects, errors or answers of the API', async ({ page, site
   await install(page, site);
   await page.goto(`${site.url}/moved`);
   expect(page.url()).toBe(`${site.url}/boards`);
-  expect(await text(page, '/_next/static/chunks/one-gone.js?x')).toContain('200');
-  site.missing.add('/_next/static/chunks/one-late.js');
-  expect(await text(page, '/_next/static/chunks/one-late.js')).toContain('404');
+  expect(await text(page, '/_next/static/immutable/chunks/one-gone.js?x')).toContain('200');
+  site.missing.add('/_next/static/immutable/chunks/one-late.js');
+  expect(await text(page, '/_next/static/immutable/chunks/one-late.js')).toContain('404');
   site.missing.clear();
-  expect(await text(page, '/_next/static/chunks/one-late.js')).toContain('200');
+  expect(await text(page, '/_next/static/immutable/chunks/one-late.js')).toContain('200');
   const first = await text(page, '/api/drawings');
   expect(await text(page, '/api/drawings')).not.toBe(first);
 
@@ -131,7 +131,7 @@ test('never stores redirects, errors or answers of the API', async ({ page, site
   });
   expect(stored).not.toContain('/moved');
   expect(stored).not.toContain('/api/drawings');
-  expect(stored).not.toContain('/_next/static/chunks/ghost.js');
+  expect(stored).not.toContain('/_next/static/immutable/chunks/ghost.js');
 });
 
 test('keeps pictures of boards, but not thumbnails that may change', async ({ page, site }) => {
@@ -139,6 +139,30 @@ test('keeps pictures of boards, but not thumbnails that may change', async ({ pa
   for (const [path, kept] of [['/api/drawings/a/files/f1', true], ['/api/drawings/a/thumb?v=3', true], ['/api/drawings/a/thumb', false]] as const) {
     const first = await text(page, path);
     await expect(async () => expect((await text(page, path)) === first).toBe(kept)).toPass({ timeout: 3000 });
+  }
+});
+
+test('a version is not used while anything of it is missing, and the next attempt goes on from there', async ({ page, site }) => {
+  await install(page, site);
+  for (const [build, name] of [['two', 'lazy'], ['three', 'client']]) {
+    const file = `/_next/static/immutable/chunks/${build}-${name}.js`;
+    site.build = build;
+    // One request that fails, for a part that only a script names and for one that every page names.
+    site.failing.add(file);
+    expect(await update(page)).toBe('redundant');
+    site.failing.clear();
+    // Gone is only forgiven where a script mentions something.
+    if (name === 'client') {
+      site.missing.add(file);
+      expect(await update(page)).toBe('redundant');
+      site.missing.clear();
+    }
+    const asked = site.requests.length;
+    expect(await update(page)).toBe('installed');
+    expect(site.requests.slice(asked)).toContain(file);
+    // Stored before it could name the part that failed.
+    if (name === 'lazy') expect(site.requests.slice(asked)).not.toContain(`/_next/static/immutable/chunks/${build}-main.js`);
+    await activate(page);
   }
 });
 
@@ -161,7 +185,7 @@ test('a new version waits, keeps the files of the last one and drops older ones'
   await page.goto(`${site.url}/d/abc`);
   expect((await shown(page)).build).toBe('two');
   // The server has only the files of "two", a tab of "one" may still want this.
-  expect(await text(old, '/_next/static/chunks/one-lazy.js')).toContain('200');
+  expect(await text(old, '/_next/static/immutable/chunks/one-lazy.js')).toContain('200');
 
   site.network = 'up';
   site.build = 'three';

@@ -55,7 +55,7 @@ const isWhole = (response) => response.status === 200 && response.type === 'basi
 
 async function download(path, options) {
   const response = await fetch(path, options);
-  if (!isWhole(response)) throw new Error(`${path} answered ${response.status}`);
+  if (!isWhole(response)) throw Object.assign(new Error(`${path} answered ${response.status}`), { gone: response.status === 404 });
   return response;
 }
 
@@ -78,16 +78,18 @@ async function store(name, key, response, max) {
 
 /**
  * Files named in a page, a style sheet or a script. Scripts name the parts they
- * load later as "static/chunks/…", so dialogs nobody has opened yet work too.
+ * load later as "static/immutable/chunks/…", so dialogs nobody has opened yet work too.
  */
 function filesIn(text) {
-  const names = text.match(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'`\\\s()<>?,]+\.(?:js|css|woff2)|\/fonts\/[\w-]+\.woff2/g);
+  const names = text.match(/(?:\/_next\/)?static\/(?:immutable\/)?(?:chunks|css|media)\/[^"'`\\\s()<>?,]+\.(?:js|css|woff2)|\/fonts\/[\w-]+\.woff2/g);
   return new Set((names ?? []).map((name) => (name.startsWith('/') ? name : `/_next/${name}`)));
 }
 
 async function install() {
   const cache = await caches.open(VERSION);
   const seen = new Set();
+  const needed = new Set([...SHELLS, ...EXTRAS]);
+  const gone = [];
 
   async function add(path) {
     if (seen.has(path)) return;
@@ -96,17 +98,27 @@ async function install() {
     if (RARE.includes(path) && !(await find(path))) return;
     const page = SHELLS.includes(path);
     // Pages are fetched as a stranger sees them, so nothing personal is kept.
-    const response = page
-      ? await download(path, { cache: 'reload', credentials: 'omit' })
-      : ((LASTING.test(path) && (await find(path))) || (await download(path)));
+    let response;
+    try {
+      response = page
+        ? await download(path, { cache: 'reload', credentials: 'omit' })
+        : ((LASTING.test(path) && (await find(path))) || (await download(path)));
+    } catch (error) {
+      // Any other failure is the line's: the next attempt goes on from here.
+      if (!error.gone) throw error;
+      gone.push(path);
+      return;
+    }
     const inside = page || /\.(?:js|css)$/.test(path) ? filesIn(await response.clone().text()) : [];
     await cache.put(path, response);
-    const more = [...inside].map(add);
-    // What a script only mentions may not exist. What a page or a style sheet asks for has to.
-    await (path.endsWith('.js') ? Promise.allSettled(more) : Promise.all(more));
+    if (!path.endsWith('.js')) for (const name of inside) needed.add(name);
+    await Promise.all([...inside].map(add));
   }
 
-  await Promise.all([...SHELLS, ...EXTRAS].map(add));
+  await Promise.all([...needed].map(add));
+  // What a script only mentions may not exist. What a page or a style sheet asks for has to.
+  const missing = gone.find((path) => needed.has(path));
+  if (missing) throw new Error(`${missing} is not there`);
   await cache.put(COMPLETE, new Response());
 }
 

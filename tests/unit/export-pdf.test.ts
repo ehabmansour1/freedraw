@@ -76,6 +76,9 @@ it('stays out of the first download of the service worker', () => {
   for (const name of ['pdf.min.1a2b.mjs', 'pdf.worker.min.1a2b.mjs', 'jbig2.1a2b.wasm', 'FoxitSymbol.1a2b.pfb']) {
     expect([...filesIn(script(name))]).toEqual(['/_next/static/chunks/later.js']);
   }
+  // Vercel puts the files one folder deeper.
+  const deeper = 'x="/_next/static/immutable/media/a.woff2",y="static/immutable/chunks/later.js"';
+  expect([...filesIn(deeper)]).toEqual(['/_next/static/immutable/media/a.woff2', '/_next/static/immutable/chunks/later.js']);
   // Loaded by address, not bundled: a part of the app would be among those later files.
   const code = readFileSync('src/export/open-pdf.ts', 'utf8');
   expect(code.match(/import [^;]*'pdfjs-dist[^;]*;/g)).toEqual(["import type * as PdfJs from 'pdfjs-dist';"]);
