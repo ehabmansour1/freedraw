@@ -1,6 +1,6 @@
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween,
-  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BringToFront, CircleMinus,
+  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bot, BringToFront, CircleMinus,
   CircleQuestionMark, ClipboardPaste, Columns2PlusLeft, Columns2PlusRight, Copy, CopyPlus, createLucideIcon, Crosshair, Eraser, FileCode,
   FileDown, FileImage, FileText, FileUp, Focus, Frame, Group, Hand, Highlighter, History, House, ImageDown, ImagePlus, Images, Keyboard,
   Languages, LassoSelect, LayoutGrid, LayoutTemplate, Link, ListTree, Lock, Magnet, Maximize, Minus, MousePointer2, MoveHorizontal,
@@ -36,7 +36,7 @@ const ICONS: Record<string, LucideIcon> = {
   'fit-all': Maximize, 'fit-width': MoveHorizontal, 'fit-selection': ScanSearch, 'zoom-in': Plus, 'zoom-out': Minus, 'zoom-100': Ratio,
   snap: Magnet, zen: Focus,
   'board-language': Languages, rename: SquarePen, save: Save, share: UserPlus, history: History, 'duplicate-board': CopyPlus,
-  'new-board': Plus, home: House, settings: Settings2, 'interface-language': Languages,
+  'new-board': Plus, 'connect-ai': Bot, home: House, settings: Settings2, 'interface-language': Languages,
   export: FileDown, 'copy-image': Images, 'export-png': FileImage, 'export-svg': ImageDown, 'export-pdf': FileText, 'export-html': FileCode,
   'export-file': FileDown, 'open-file': FileUp, print: Printer,
   present: Presentation, outline: ListTree, replay: Play, palette: Sparkles, search: Search, help: CircleQuestionMark, shortcuts: Keyboard,

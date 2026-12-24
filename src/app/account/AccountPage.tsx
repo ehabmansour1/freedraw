@@ -1,13 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Island, Spinner } from '@/components';
 import { useI18n } from '@/i18n';
 import { useSession } from '@/lib/auth-client';
 import { Header } from '@/site/Header';
 import { loginPath } from '@/site/next-path';
 import { usePageTitle } from '@/site/use-page-title';
+import { AppsSection } from './AppsSection';
 import { DataSection } from './DataSection';
 import { DevicesSection } from './DevicesSection';
 import { NameSection } from './NameSection';
@@ -21,6 +22,8 @@ export function AccountPage() {
   usePageTitle(t('حسابي', 'My account'));
   const router = useRouter();
   const { data, isPending, error, refetch } = useSession();
+  /** The lists are read again when a new password signed everything else out. */
+  const [ended, setEnded] = useState(0);
   // An error only means the server did not answer: no reason to send anyone away.
   const guest = !data && !isPending && !error;
   useEffect(() => {
@@ -42,10 +45,11 @@ export function AccountPage() {
             {/* The key starts the page over when another account signs in. */}
             <Island className={s.island} key={data.user.id}>
               <NameSection name={data.user.name} />
-              <PasswordSection />
+              <PasswordSection onEndedOthers={() => setEnded((n) => n + 1)} />
               <PasskeySection />
               <RecoverySection email={data.user.email} />
-              <DevicesSection current={data.session.token} />
+              <DevicesSection key={`devices${ended}`} current={data.session.token} />
+              <AppsSection key={`apps${ended}`} />
               <DataSection />
             </Island>
           </>

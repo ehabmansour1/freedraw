@@ -1,0 +1,58 @@
+/* On its own line rather than broken at a hyphen. */
+.email {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-control);
+  background: var(--active);
+  color: var(--active-ink);
+  font-size: 15px;
+}
+
+.source svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 2px;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.list svg {
+  flex: none;
+  inline-size: 19px;
+  block-size: 19px;
+  margin-block-start: 4px;
+}
+
+.yes {
+  color: var(--accent);
+}
+
+.no {
+  color: var(--text-3);
+}
+
+.note {
+  color: var(--text-2);
+  font-size: 14px;
+}

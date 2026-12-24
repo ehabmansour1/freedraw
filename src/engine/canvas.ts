@@ -3,6 +3,7 @@ import type { ImageSource } from './render/images';
 import { haloWidth } from './render/paint';
 import { paintPaper } from './render/paper';
 import { corners, curve, ellipse, hachure, hash, plain, polygon, rng } from './sketch';
+import { studio } from './studio';
 import { tuneText } from './text';
 import type { Box, Camera, El, Op, Paper } from './types';
 
@@ -22,7 +23,7 @@ const parsed = new WeakMap<Op[], (Prepared | null)[]>();
 function prepare(ops: Op[]): (Prepared | null)[] {
   let list = parsed.get(ops);
   if (!list) {
-    list = ops.map((op) => (op.t === 'path' ? { path: new Path2D(op.d), clip: op.clip ? new Path2D(op.clip) : null } : null));
+    list = ops.map((op) => (op.t === 'path' ? { path: studio().path(op.d), clip: op.clip ? studio().path(op.clip) : null } : null));
     parsed.set(ops, list);
   }
   return list;

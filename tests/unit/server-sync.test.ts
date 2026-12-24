@@ -206,6 +206,14 @@ describe('what is refused', () => {
   });
 });
 
+it('refuses an element that would fill an answer by itself, but not the board around it', async () => {
+  const cell = { ar: 'نصّ '.repeat(4_000), en: '' };
+  const table = { ...EVERY_TYPE.find((el) => el.type === 'table')!, id: 'big', cols: [50], rows: new Array<number>(120).fill(20), cells: Array.from({ length: 120 }, () => [cell]) };
+  const { status, data } = await owner.sync(id, { elements: [table as El, shape('small')] });
+  expect(status).toBe(200);
+  expect(data).toMatchObject({ rejected: [{ id: 'big', code: 'limit' }], accepted: { elements: ['small'] } });
+});
+
 describe('long answers', () => {
   const big = (i: number) => shape(`e${String(i).padStart(3, '0')}`, { title: { ar: 'نصّ '.repeat(2_500), en: '' } });
 

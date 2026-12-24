@@ -17,8 +17,8 @@ vi.mock('@/server/limits', async (original) => ({
   MAX_BOARD_BYTES: 200_000,
   MAX_ACCOUNT_BYTES: 500_000,
   SLACK_BYTES: 2_000,
-  KEEP: { deletions: 50, deletionBytes: 100_000, versions: 3, versionBytes: 1_000_000 },
-  KEEP_WHEN_FULL: { deletions: 5, deletionBytes: 20_000, versions: 1, versionBytes: 10_000 },
+  KEEP: { deletions: 50, deletionBytes: 100_000, versions: 3, versionBytes: 1_000_000, newest: 1 },
+  KEEP_WHEN_FULL: { deletions: 5, deletionBytes: 20_000, versions: 1, versionBytes: 10_000, newest: 1 },
   KEEP_RECEIPTS: 5,
 }));
 
@@ -107,6 +107,22 @@ describe('counting', () => {
     await db.update(drawing).set({ bytes: 0 }).where(eq(drawing.id, id));
     at(start + 11 * MINUTE);
     await owner.sync(id, { since: 1, elements: [shape('a', { version: 2 })] });
+    expect((await row()).bytes).toBe(await truth());
+  });
+});
+
+describe('the history', () => {
+  it('keeps the first state of an hour rather than one of many from the same ten minutes', async () => {
+    const day = Math.ceil(Date.now() / DAY) * DAY;
+    // Every change keeps the state that the one before it had left.
+    const times = [[0, 10, 0], [0, 10, 20], [2, 8, 5], [2, 8, 20], [2, 8, 35], [2, 8, 50], [2, 9, 2], [2, 9, 17]].map(([d, h, m]) => day + d * DAY + (h * 60 + m) * MINUTE);
+    for (const [i, time] of times.entries()) {
+      at(time);
+      await owner.sync(id, { since: i, elements: [shape('a', { version: i + 1 })] });
+    }
+    const db = await getDb();
+    const kept = await db.select({ at: version.createdAt }).from(version).where(eq(version.drawingId, id));
+    expect(kept.map((v) => v.at).sort()).toEqual([times[0], times[2], times[6]]);
     expect((await row()).bytes).toBe(await truth());
   });
 });

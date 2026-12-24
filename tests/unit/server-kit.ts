@@ -26,6 +26,11 @@ const ROUTES: Record<string, () => Promise<unknown>> = {
   '/api/share/[token]/image': () => import('@/app/api/share/[token]/image/route'),
   '/api/recovery': () => import('@/app/api/recovery/route'),
   '/api/recovery/use': () => import('@/app/api/recovery/use/route'),
+  '/api/connections': () => import('@/app/api/connections/route'),
+  '/api/connections/app': () => import('@/app/api/connections/app/route'),
+  '/.well-known/[...path]': () => import('@/app/.well-known/[...path]/route'),
+  '/mcp': () => import('@/app/mcp/route'),
+  '/api/ticket/[ticket]': () => import('@/app/api/ticket/[ticket]/route'),
 };
 
 /** Matches an address against a route folder the way Next does, or returns null. */

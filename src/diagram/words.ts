@@ -11,10 +11,14 @@ export const isArabic = (s: string) => ARABIC.test(s);
 export const readsRtl = (s: string) => isArabic(/\p{L}/u.exec(s)?.[0] ?? '');
 
 /** Titles longer than this are cut; a step is a few words. */
-const LONGEST = 300;
+export const LONGEST = 300;
 
-export const tidy = (s: string) =>
-  s.replace(/\s+/g, ' ').replace(/^["“”«]\s*(.*?)\s*["“”»]$/, '$1').replace(/[\s.,،؛;]+$/, '').trim().slice(0, LONGEST);
+const whole = (s: string) => s.replace(/\s+/g, ' ').replace(/^["“”«]\s*(.*?)\s*["“”»]$/, '$1').replace(/[\s.,،؛;]+$/, '').trim();
+
+export const tidy = (s: string) => whole(s).slice(0, LONGEST);
+
+/** Would a part of this be cut? */
+export const isTooLong = (s: string) => s.split('|').some((side) => whole(side).length > LONGEST);
 
 /** Two mentions with the same key are the same step: spelling variants, vowel marks and a question mark do not matter. */
 export const keyOf = (s: string) => normalizeSearch(tidy(s)).replace(/\s*[؟?]+$/, '').trim();
@@ -30,8 +34,17 @@ export function bilingual(s: string): Bi {
 
 export const isQuestion = (s: string) => /[؟?]\s*(?:\||$)/.test(s);
 
-/** نعم, لا, yes, no: the ways out of a question. */
-export const isAnswer = (s: string) => /^(?:نعم|لا|yes|no)$/i.test(tidy(s));
+/** نعم, لا, yes, no, or both languages, نعم | Yes: the ways out of a question. */
+const ANSWER = '(?:نعم|لا|yes|no)';
+/** "yes: Approval" is a short way to write "yes -> Approval". */
+export const SHORT_ANSWER = new RegExp(`^(${ANSWER}(?:\\s*\\|\\s*${ANSWER})?)\\s*[:：]\\s*(?=\\S)`, 'i');
+
+export function answerOf(s: string): 'yes' | 'no' | null {
+  const parts = s.split('|').map(tidy).filter(Boolean);
+  if (!parts.length || !parts.every((part) => new RegExp(`^${ANSWER}$`, 'i').test(part))) return null;
+  return /^(?:نعم|yes)$/i.test(parts[0]) ? 'yes' : 'no';
+}
+export const isAnswer = (s: string) => answerOf(s) !== null;
 
 /** Where a process begins or ends. */
 export const isTerminal = (s: string) => /^(?:(?:ال)?(?:بداية|نهاية)|start|end)$/i.test(tidy(s));

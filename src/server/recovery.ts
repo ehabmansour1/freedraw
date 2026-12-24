@@ -1,13 +1,14 @@
 import { randomInt } from 'node:crypto';
 import { and, count, eq, exists, sql } from 'drizzle-orm';
 import { getAuth } from './auth';
+import { endStatements } from './connections';
 import { getDb } from './db';
 import { account, passkey, recovery, session, user } from './schema';
 
 /**
  * The way back into an account without a mail provider: one code per account,
  * shown once and stored as the same slow hash as passwords. Using it sets a new
- * password, signs out every device and replaces the code.
+ * password, signs out every device, disconnects every AI app and replaces the code.
  */
 
 /** Without I, L, O, U, 0 and 1, which are easy to misread on paper. */
@@ -91,6 +92,7 @@ export async function recoverAccount(email: string, typed: string, newPassword: 
       .returning({ userId: recovery.userId }),
     db.update(account).set({ password, updatedAt: now }).where(and(eq(account.userId, userId), eq(account.providerId, 'credential'), won)),
     db.delete(session).where(and(eq(session.userId, userId), won)),
+    ...endStatements(db, userId, undefined, won),
   ]);
   if (!swapped.length) return null;
   if (!found.login) {

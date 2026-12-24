@@ -101,7 +101,7 @@ class Session implements SyncHandle {
     const unsent = isUnsent(place.board);
     // What was drawn before the link became one for looking only is still nowhere else.
     const stop = role === 'view' && unsent ? 'read_only' : null;
-    this.net = { reach: 'ok', stop, unsent, refused: { invalid: 0, limit: 0 }, role, shareMode, peers: [] };
+    this.net = { reach: 'ok', stop, unsent, refused: { invalid: 0, limit: 0 }, role, shareMode, assisted: false, peers: [] };
     this.portrait = this.sitForPortrait();
     this.connect();
     this.current = this.describe();
@@ -169,6 +169,7 @@ class Session implements SyncHandle {
       net: () => this.net,
       setNet: (patch) => this.setNet(patch),
       selection: () => this.editor.getState().selection,
+      presenting: () => this.editor.getState().mode === 'present',
       received: (changed) => this.received(changed),
       settled: () => this.settled(),
       vanished: () => this.vanished(),

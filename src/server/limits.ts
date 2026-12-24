@@ -35,13 +35,20 @@ export interface Leftovers {
   /** Newest deleted elements. */
   deletions: number;
   deletionBytes: number;
-  /** Newest automatic versions. The last one always stays. */
+  /**
+   * Automatic versions. The last one always stays, then those with what a person had before an app changed it, the newest
+   * ones, and the first of every hour of the last day and of every day of the last weeks. So many changes in a short time
+   * do not push out everything from before.
+   */
   versions: number;
   versionBytes: number;
+  newest: number;
 }
-export const KEEP: Leftovers = { deletions: 10_000, deletionBytes: 5 * MB, versions: 40, versionBytes: 10 * MB };
+export const KEEP: Leftovers = { deletions: 10_000, deletionBytes: 5 * MB, versions: 40, versionBytes: 10 * MB, newest: 10 };
 /** New work matters more than old leftovers. */
-export const KEEP_WHEN_FULL: Leftovers = { deletions: 500, deletionBytes: MB, versions: 5, versionBytes: 2 * MB };
+export const KEEP_WHEN_FULL: Leftovers = { deletions: 500, deletionBytes: MB, versions: 5, versionBytes: 2 * MB, newest: 2 };
+export const HOURLY_VERSIONS = DAY;
+export const DAILY_VERSIONS = 21 * DAY;
 
 /** Searchable text kept on a board row. */
 export const MAX_SEARCH = 200_000;
@@ -52,7 +59,7 @@ export const MAX_SEARCH = 200_000;
  */
 export const MAX_VERSION_JUMP = 1_000_000;
 
-/** Elements in one answer. Functions may send 4.5 MB, and a push of 4 MB must fit in an answer too. */
+/** Elements in one answer, which can have 4.5 MB in all. One that is larger than this alone is not taken. */
 export const PAGE_BYTES = 3_000_000;
 
 /**
@@ -66,6 +73,8 @@ export const MAX_PEERS = 50;
 
 export const SNAPSHOT_EVERY = 10 * MINUTE;
 export const MAX_NAMED_VERSIONS = 100;
+/** AI apps cannot delete versions, so they leave some room for the person. */
+export const MAX_NAMED_BY_APPS = 80;
 
 export const TOMBSTONE_TTL = 30 * DAY;
 export const TRASH_TTL = 30 * DAY;

@@ -56,5 +56,14 @@ export function turnTo(turn: Turn, at: number, count: number): number {
   return Math.min(count - 1, Math.max(0, wanted));
 }
 
+const isTurn = (cue: string): cue is Turn => cue === 'next' || cue === 'back' || cue === 'first' || cue === 'last';
+
+/** The same for what an AI app asks for: a turn, or the id of a slide. Null for a slide that is not there, or not yet. */
+export function turnBy(cue: string, at: number, slides: readonly Slide[]): number | null {
+  if (isTurn(cue)) return turnTo(cue, at, slides.length);
+  const index = slides.findIndex((slide) => slide.id === cue);
+  return index < 0 ? null : index;
+}
+
 /** A horizontal swipe: the next slide comes in from the side where reading ends. */
 export const swipeTurn = (dx: number, lang: Lang): Turn => (dx > 0 === (lang === 'ar') ? 'next' : 'back');

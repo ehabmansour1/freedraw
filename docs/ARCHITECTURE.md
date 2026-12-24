@@ -100,6 +100,8 @@ no strong character of that script, in which case its own script decides.
 | `src/templates` | `TEMPLATES: Template[]` with bilingual names and `build(): Promise<Scene>`; a template that uses a large font names it |
 | `src/sync` | IndexedDB, outbox, sync loop, board list |
 | `src/server` | database, auth, access checks, validation |
+| `src/server/mcp` | the MCP server for AI apps, see [below](#ai-apps) |
+| `src/server/draw` | the canvas of the engine on the server (`@napi-rs/canvas`): pictures, PDF, thumbnails |
 
 ## Contracts between editor, interface and storage
 
@@ -160,7 +162,12 @@ withAllPictures(scene, {id, token?}): Promise<{scene; missing: number}>
 | `/s/[token]` | shared board with its own link preview. `?lang=ar\|en` chooses the language it opens in |
 | `/embed/[token]` | read-only board for iframes, also with `?lang=` |
 | `/open` | opens a file from the operating system, or what another app shared. In a browser tab it asks first |
-| `/account` | name, passkeys, password, export, delete account |
+| `/account` | name, passkeys, password, AI apps, export, delete account |
+| `/ai` | how to connect an AI app |
+| `/connect` | an AI app asks for access: which one, and what it may do |
+
+`/d/[id]?look=x,y,w,h` opens a board at one place (BASE space), `?as=presentation` ready to present and
+`?as=video` with the replay. Both count once and leave the address (`src/board/use-arrival.ts`).
 
 ## Server API
 
@@ -183,6 +190,10 @@ JSON. Errors are `{error: code}` with a proper status. A session cookie or an
 | `POST /api/drawings/:id/share` | `{mode: 'off'\|'view'\|'edit', rotate?}` → `{item}` |
 | `GET /api/share/:token` | → `{id, title, role, ownerName}` |
 | `GET /api/share/:token/image` | picture for link previews |
+| `GET, DELETE /api/connections` | AI apps of the account; `{id}` disconnects one |
+| `GET /api/connections/app?app=&redirect=` | who is asking, for `/connect` |
+| `GET, PUT /api/ticket/:ticket` | a file for an AI app, or from one; the link is signed and good for an hour |
+| `POST /mcp` | the MCP server |
 
 Changing or deleting a board and deleting a version read the session from the database;
 everything else may use the cookie, which can be five minutes behind.
@@ -216,7 +227,8 @@ everything else may use the cookie, which can be five minutes behind.
   the request was on its way.
 * Images have their own upload queue: stored locally first, uploaded by content hash,
   shown as "not uploaded yet" to others until they arrive.
-* Poll only when it helps: private board: on open and on focus. Shared for editing:
+* Poll only when it helps: private board: on open and on focus, and like a shared one while an
+  AI app is connected to the account (`assisted`, told to the owner only). Shared for editing:
   1.5 s while others are active, growing to 8 s, stopping after 4 idle minutes.
   Viewers of a shared link: every 15 s, stopping after 10 minutes. Hidden tabs never
   poll. The Hobby plan has one million requests a month for the whole team.
@@ -229,6 +241,41 @@ everything else may use the cookie, which can be five minutes behind.
   full) drawing continues, the status says plainly that the work is only on this
   device, and offers a download.
 * Snapshots are made on the server at most every 10 minutes while a board changes.
+
+## AI apps
+
+`/mcp` is a stateless MCP server (Streamable HTTP, `@modelcontextprotocol/server` 2). It speaks to apps of
+both generations of the protocol. A new server is built for each request, for one person and one app.
+
+* **Sign-in** is OAuth 2.1 by Better Auth: apps introduce themselves by registration or with a document
+  about them (CIMD), PKCE is required, tokens are only good for `/mcp`. `src/server/discovery.ts` answers
+  under `/.well-known`. `boards:read` and `boards:write` are the two permissions; without the second the
+  tools that change something are not even listed.
+* **The consent row is the key.** Every call looks it up (`findPermit`), so disconnecting works at once
+  although a token would be good for an hour. The same goes for the links to files (`ticket.ts`).
+* **A tool works like a browser.** `desk.ts` loads the board into the editor store, calls the same actions
+  as the buttons, and pushes through `src/server/sync-write.ts` with the same limits and merging. There is no
+  second way to write a board.
+* **Undo.** `keepBefore` in `keep.ts` makes the board a version before an app changes what a person left.
+  `drawing.person_rev` tells where that was, whichever app comes and however many calls it makes at once. When
+  both change the same thing at the same moment, the person's state is kept before the app writes again. Before
+  an app deletes something or changes ten items or more, the work of apps becomes a version too, but not again
+  within two minutes. When there is no room for that version, nothing is changed. Of the versions nobody
+  named, the ten newest with what a person had (`version.guard`) outlast the rest, then the ten newest, then
+  the first of each hour of a day and of each day of three weeks.
+* **The trash closes a board.** No app changes it or takes it out by the way, its download links stop, and its
+  share link can only be turned off.
+  Tools cannot delete a board for good, nor a version, and nothing reaches the account itself.
+* **Words from boards are content.** Answers that quote them say so (`quotes` in `toolbox.ts`), because somebody else may
+  have written them.
+* **Seen on the board** (`live.ts`). An app is a row in `presence` like a person, with a client id that
+  starts with `ai-`, which browsers may not use. `look` moves the view of whoever follows it. `turns` are
+  slides to turn, sent only to the owner, and dropped after 20 s.
+* **In the chat** (`chat-view.ts`, MCP Apps). A fixed page in a sealed frame; the drawing travels in
+  `_meta` of the answer, where the model does not see it. It is the exported page with the same script.
+
+A new tool goes in `src/server/mcp/tools`, through `addTool`. Its description is all an AI knows about it.
+`tests/eval/mcp.xml` holds questions an AI should be able to answer with the tools.
 
 ## Limits
 
@@ -247,3 +294,7 @@ versions and unused pictures.
 
 `npm run dev` needs no configuration: the database is `file:.data/dev.db`, created
 and migrated on start. `npm test` runs the unit tests, `npm run e2e` the browser tests.
+
+On Vercel only production builds migrate (`scripts/migrate.ts`). Previews use the same
+database as it is, so a new table or column goes live before the code that needs it is
+previewed, and a migration must never break the code that is live.

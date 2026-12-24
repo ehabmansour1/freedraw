@@ -123,6 +123,8 @@ export const drawing = sqliteTable(
     rev: integer('rev').notNull().default(0),
     /** Highest rev among purged tombstones. A cursor below it may have missed a deletion. */
     purgedRev: integer('purged_rev').notNull().default(0),
+    /** The rev at which people had left the board before AI apps changed it. null: a person changed it last. */
+    personRev: integer('person_rev'),
     starred: integer('starred', { mode: 'boolean' }).notNull().default(false),
     shareMode: text('share_mode').$type<ShareMode>().notNull().default('off'),
     shareToken: text('share_token').unique(),
@@ -206,6 +208,8 @@ export const version = sqliteTable(
     rev: integer('rev').notNull(),
     count: integer('count').notNull(),
     createdAt: integer('created_at').notNull(),
+    /** Shows what a person had before an AI app changed it. The newest of these outlast the other automatic ones. */
+    guard: integer('guard', { mode: 'boolean' }).notNull().default(false),
     /** Ids of the pictures it shows, so they are not cleaned up. */
     files: text('files', { mode: 'json' }).$type<string[]>().notNull(),
     /** Gzipped VersionContent. */

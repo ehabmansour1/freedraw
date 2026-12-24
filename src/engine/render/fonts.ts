@@ -1,3 +1,4 @@
+import { studio } from '../studio';
 import type { Op } from '../types';
 
 /** The font files a drawing needs, so an exported picture can carry them. */
@@ -66,10 +67,9 @@ const inlined = new Map<string, Promise<string | null>>();
 function inline(file: string): Promise<string | null> {
   let url = inlined.get(file);
   if (!url) {
-    url = fetch(`/fonts/${file}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        const bytes = new Uint8Array(await res.arrayBuffer());
+    url = studio()
+      .font(file)
+      .then((bytes) => {
         let raw = '';
         // In pieces: the call stack cannot take a whole font as arguments.
         for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -84,10 +84,10 @@ function inline(file: string): Promise<string | null> {
   return url;
 }
 
-/** @font-face rules for the fonts these primitives use. `link` points at this site, `embed` carries the files. */
-export async function fontCss(ops: Op[], mode: 'embed' | 'link'): Promise<string> {
+/** @font-face rules for the fonts these primitives use. `link` points at a site, by default this one; `embed` carries the files. */
+export async function fontCss(ops: Op[], mode: 'embed' | 'link', site?: string): Promise<string> {
   const used = new Set(ops.flatMap((op) => (op.t === 'text' ? facesFor(op) : [])));
-  const origin = typeof location === 'undefined' ? '' : location.origin;
+  const origin = site ?? (typeof location === 'undefined' ? '' : location.origin);
   const rules = await Promise.all(
     Array.from(used, async (f) => {
       const src = mode === 'embed' ? await inline(f.file) : `${origin}/fonts/${f.file}`;

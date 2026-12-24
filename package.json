@@ -15,8 +15,13 @@
     "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.31",
+    "@better-auth/mcp": "1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
     "@better-auth/passkey": "^1.7.31",
     "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@vercel/functions": "^4.0.7",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
@@ -32,6 +37,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24",
     "@types/react": "^19",

@@ -1,4 +1,5 @@
 import { and, eq, inArray, lte, type SQL } from 'drizzle-orm';
+import { disconnectAll } from './connections';
 import { getDb } from './db';
 import { drawing, element, file, passkey, presence, receipt, recovery, thumb, version } from './schema';
 
@@ -27,6 +28,7 @@ export const emptyTrash = (userId: string, before: number) => deleteBoards(and(e
 
 /** Everything an account owns, before Better Auth deletes the account itself. */
 export async function deleteBoardsOf(userId: string): Promise<void> {
+  await disconnectAll(userId);
   await deleteBoards(eq(drawing.ownerId, userId));
   const db = await getDb();
   await db.batch([

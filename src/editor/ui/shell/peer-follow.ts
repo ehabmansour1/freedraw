@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { boundsOf, center } from '@/engine/geometry';
-import type { Pt } from '@/engine/types';
+import type { Camera, Pt } from '@/engine/types';
 import { getEl, isMirrored, type Editor, type EditorState } from '../../store';
-import { glide } from '../panels/shared/camera';
+import { cameraFor, glide } from '../panels/shared/camera';
 
 /** Going along with somebody else on the board, for example a class with its teacher. */
 
@@ -20,6 +20,14 @@ export function placeOf(s: EditorState, id: string): Pt | null {
   if (peer.cursor) return isMirrored(s) ? { x: -peer.cursor.x, y: peer.cursor.y } : peer.cursor;
   const box = boundsOf(peer.selection.flatMap((e) => getEl(s, e) ?? []), (e) => getEl(s, e));
   return box && center(box);
+}
+
+/** The view of what an AI app asks to look at. null: nothing, or nothing new since `seen`. */
+function lookOf(s: EditorState, id: string, seen: number): { key: number; camera: Camera } | null {
+  const look = s.peers.find((p) => p.id === id)?.look;
+  if (!look || look.key <= seen) return null;
+  const box = isMirrored(s) ? { ...look.box, x: -look.box.x - look.box.w } : look.box;
+  return { key: look.key, camera: cameraFor(box, s.viewport, { inset: Math.min(96, s.viewport.w * 0.1), maxZoom: 1.5 }) };
 }
 
 function inView({ camera: c, viewport: v }: EditorState, p: Pt): boolean {
@@ -45,12 +53,23 @@ export function follow(editor: Editor, id: string): boolean {
   /** The camera is moving because of us, not because of the reader. */
   let flying = false;
   let halt = () => {};
-  const go = (p: Pt, z: number) => {
-    const { viewport: v } = editor.getState();
+  let seen = 0;
+  const fly = (to: Camera) => {
     // Our own next flight does not count as somebody else's.
     halt();
     flying = true;
-    halt = glide(editor, { x: p.x - v.w / 2 / z, y: p.y - v.h / 2 / z, z }, { done: () => (flying = false), lost: unfollow });
+    halt = glide(editor, to, { done: () => (flying = false), lost: unfollow });
+  };
+  const go = (p: Pt, z: number) => {
+    const { viewport: v } = editor.getState();
+    fly({ x: p.x - v.w / 2 / z, y: p.y - v.h / 2 / z, z });
+  };
+  const look = (s: EditorState): boolean => {
+    const next = lookOf(s, id, seen);
+    if (!next) return false;
+    seen = next.key;
+    fly(next.camera);
+    return true;
   };
 
   const stop = editor.subscribe((s, old) => {
@@ -59,6 +78,7 @@ export function follow(editor: Editor, id: string): boolean {
     if (s.camera !== old.camera && !flying && !turned) return unfollow();
     if (s.peers === old.peers && !turned) return;
     if (!s.peers.some((p) => p.id === id)) return unfollow();
+    if (look(s)) return;
     const place = placeOf(s, id);
     if (place && !inView(s, place)) go(place, s.camera.z);
   });
@@ -75,6 +95,7 @@ export function follow(editor: Editor, id: string): boolean {
   useFollowing.setState({ id });
 
   const s = editor.getState();
+  if (look(s)) return true;
   const place = placeOf(s, id);
   if (place) go(place, Math.max(s.camera.z, CLOSE));
   return !!place;

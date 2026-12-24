@@ -96,10 +96,14 @@ function show(){if(!waiting)waiting=requestAnimationFrame(paint)}
 
 /* Room for the bars at the top and at the bottom. */
 const TOP=70,LOW=64,SIDE=20;
-function fitAll(){
-  const b=box(),k=Math.min((W()-SIDE*2)/b.w,(H()-TOP-LOW)/b.h,2);
+function fit(b){
+  const k=Math.min((W()-SIDE*2)/b.w,(H()-TOP-LOW)/b.h,2);
   at={k:k,x:b.x+b.w/2-W()/2/k,y:b.y+b.h/2-(TOP+(H()-TOP-LOW)/2)/k};show();
 }
+const fitAll=function(){fit(box())};
+/* A page may be about one place on the board (view.look), and ask for it again when its window changes. */
+const fitLook=function(){fit((info.look||info.box)[lang])};
+svg.addEventListener('look',fitLook);
 function fitWidth(){
   const b=box(),k=Math.min((W()-SIDE*2)/b.w,2);
   at={k:k,x:b.x+b.w/2-W()/2/k,y:b.y-TOP/k};show();
@@ -220,5 +224,5 @@ $('all').onclick=fitAll;$('width').onclick=fitWidth;$('print').onclick=function(
 $('in').onclick=function(){middle(1.2)};$('out').onclick=function(){middle(1/1.2)};
 $('ar').onclick=function(){setLang('ar',true)};$('en').onclick=function(){setLang('en',true)};
 setLang(lang,false);
-if(params.get('view')==='all')fitAll();else fitWidth();
+if(info.look)fitLook();else if(params.get('view')==='all')fitAll();else fitWidth();
 })();`;

@@ -37,7 +37,8 @@ export interface Changes {
 
 export const hasChanges = (c: Changes) => c.winners.length > 0 || c.title !== undefined || c.settings !== undefined;
 
-export function pushStatements(db: Db, board: Board, c: Changes, stored: Map<string, StoredRow>, now: number): Statement[] {
+/** `byApp`: an AI app made the changes, and not a person. */
+export function pushStatements(db: Db, board: Board, c: Changes, stored: Map<string, StoredRow>, now: number, byApp = false): Statement[] {
   const self = eq(drawing.id, board.id);
   // Counting only the pushed rows, before and after, spares reading the whole board.
   const pushed = and(eq(element.drawingId, board.id), sql`${element.id} in ${idList(c.winners.map((w) => w.el.id))}`);
@@ -54,6 +55,7 @@ export function pushStatements(db: Db, board: Board, c: Changes, stored: Map<str
     .update(drawing)
     .set({
       rev: sql`${drawing.rev} + 1`,
+      personRev: byApp ? sql`coalesce(${drawing.personRev}, ${drawing.rev})` : null,
       updatedAt: now,
       ...(c.title && {
         title: guarded(sql`${drawing.title}`, c.title, sql`${c.title.to}`, titleIs),
@@ -159,6 +161,9 @@ export function presenceStatements(db: Db, id: string, client: string, data: Pre
       .insert(presence)
       .values({ drawingId: id, client, ...row })
       .onConflictDoUpdate({ target: [presence.drawingId, presence.client], set: row }),
-    db.delete(presence).where(sql`${presence.seenAt} < ${now - PRESENCE_TTL}`),
+    forgetGone(db, now),
   ];
 }
+
+/** Everybody, on any board, who has not been heard of for a while. */
+export const forgetGone = (db: Db, now: number) => db.delete(presence).where(sql`${presence.seenAt} < ${now - PRESENCE_TTL}`);

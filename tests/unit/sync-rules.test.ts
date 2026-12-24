@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { request } from '@/sync/api';
 import { nextPoll, pushDelay, retryDelay, type Moment, type Unsent } from '@/sync/pace';
 import { saveStatus, troubleOf, type NetState } from '@/sync/status';
-import { thumbBox } from '@/sync/thumbs';
+import { thumbBox } from '@/export/thumb';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -10,10 +10,21 @@ const MINUTE = 60 * SECOND;
 describe('how often the server is asked', () => {
   const now = 1_800_000_000_000;
   const poll = (change: Partial<Moment>) =>
-    nextPoll({ now, role: 'edit', shareMode: 'edit', others: 0, pointing: false, heard: 0, local: now, awake: now, ...change });
+    nextPoll({ now, role: 'edit', shareMode: 'edit', assisted: false, helped: false, others: 0, pointing: false, heard: 0, local: now, awake: now, ...change });
 
   it('is never for a private board, which nobody else can change', () => {
     expect(poll({ role: 'owner', shareMode: 'off' })).toBeNull();
+  });
+
+  it('is for a private board only while an AI app is connected to the account', () => {
+    const alone = { role: 'owner', shareMode: 'off', assisted: true } as const;
+    expect(poll(alone)).toBe(8 * SECOND);
+    expect(poll({ ...alone, heard: now, others: 1 })).toBe(1.5 * SECOND);
+    const quiet = { ...alone, local: 0, awake: now - 5 * MINUTE };
+    expect(poll(quiet)).toBeNull();
+    // It may be about to turn the next slide of somebody who talks.
+    expect(poll({ ...quiet, helped: true, others: 1 })).toBe(8 * SECOND);
+    expect(poll({ ...quiet, helped: true, others: 1, awake: now - 16 * MINUTE })).toBeNull();
   });
 
   it('follows how lively the board is', () => {
@@ -89,7 +100,7 @@ it('tries again more and more rarely, at the latest after a good minute', () => 
 
 describe('what the person is told about saving', () => {
   const net = (change: Partial<NetState> = {}): NetState => ({
-    reach: 'ok', stop: null, unsent: false, refused: { invalid: 0, limit: 0 }, role: 'owner', shareMode: 'off', peers: [], ...change,
+    reach: 'ok', stop: null, unsent: false, refused: { invalid: 0, limit: 0 }, role: 'owner', shareMode: 'off', assisted: false, peers: [], ...change,
   });
 
   it('is one quiet word while all is well', () => {

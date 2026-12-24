@@ -51,6 +51,9 @@ export function siteUrl(): string {
   return `http://localhost:${process.env.PORT || DEV_PORT}`;
 }
 
+/** The address that AI apps connect to. Their tokens are only good for this one. */
+export const mcpUrl = () => `${siteUrl()}/mcp`;
+
 /** Exact deployment addresses. A `*.vercel.app` pattern would trust every other project there. */
 export function trustedOrigins(): string[] {
   const hosts = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL];

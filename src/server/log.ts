@@ -11,5 +11,5 @@ export function describeError(error: unknown): string {
   return `${error.name}: ${error.message}`;
 }
 
-/** Share links are secrets too. */
-export const safePath = (url: string) => new URL(url).pathname.replace(/\/share\/[^/]+/, '/share/…');
+/** Share links and tickets are secrets too. */
+export const safePath = (url: string) => new URL(url).pathname.replace(/\/(share|ticket)\/[^/]+/, '/$1/…');

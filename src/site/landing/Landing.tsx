@@ -19,6 +19,7 @@ const ShapePad = dynamic(() => import('./Practice').then((m) => m.ShapePad), { s
 const ReedPad = dynamic(() => import('./Practice').then((m) => m.ReedPad), { ssr: false });
 const Statuses = dynamic(() => import('./Statuses').then((m) => m.Statuses), { ssr: false });
 const Sharing = dynamic(() => import('./Sharing').then((m) => m.Sharing), { ssr: false });
+const Assistant = dynamic(() => import('./Assistant').then((m) => m.Assistant), { ssr: false });
 const TemplateStrip = dynamic(() => import('@/site/TemplateStrip').then((m) => m.TemplateStrip), { ssr: false });
 
 /** The home page, the same in both languages: a sheet of paper one can draw on, then what else the paper can do. */
@@ -107,6 +108,25 @@ export function Landing({ title }: { title: Record<Lang, string> }) {
           </Near>
         </section>
 
+        <section className={s.split}>
+          <Words
+            title={t('قلها، ويرسمها مساعدك الذكي', 'Say it, and your AI assistant draws it')}
+            action={
+              <LinkButton href="/ai" prefetch={false}>
+                {t('اربط مساعدك', 'Connect your assistant')}
+              </LinkButton>
+            }
+          >
+            {t(
+              'اربط Claude أو ChatGPT بلوحاتك مرة واحدة، ثم اطلب منه أن يرسم أو يعدّل أو يرتّب. تراه يعمل على لوحتك المفتوحة، وتبقى اللوحة كما كانت في سجلّ النسخ.',
+              'Connect Claude or ChatGPT to your boards once, then ask it to draw, change or tidy. You see it work on your open board, and the board as it was stays in the version history.',
+            )}
+          </Words>
+          <Near className={s.assistant}>
+            <Assistant />
+          </Near>
+        </section>
+
         <section className={s.plain}>
           <h2>{t('أو ابدأ من رسم جاهز', 'Or begin with a ready drawing')}</h2>
           <Near className={s.templates}>
@@ -126,11 +146,12 @@ export function Landing({ title }: { title: Record<Lang, string> }) {
   );
 }
 
-function Words({ title, children }: { title: string; children: ReactNode }) {
+function Words({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className={s.words}>
       <h2>{title}</h2>
       <p>{children}</p>
+      {action}
     </div>
   );
 }

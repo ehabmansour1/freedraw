@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { DEFAULT_SETTINGS } from '@/editor/store';
-import { normalizeSearch, textDir } from '@/engine/text';
+import { normalizeSearch } from '@/engine/text';
 import type { El, FileData, Lang, Scene } from '@/engine/types';
 import { accountState, DEVICE, forgetAccount, linkScope, refreshAccount, scopeOf, useAccount } from './account';
 import { tell } from './channel';
 import { boardsIn, DeviceVault, insertBoard, linkedBoards, patchBoard, removeBoard } from './idb';
 import { EMPTY_LIST, listState, readDevice, refreshList, search, watchList, type ListState } from './list';
+import { copyTitle } from './copy-title';
 import { boardPath } from './pictures';
 import { BoardProblem, keepInMemory, onDevice } from './places';
 import { commitEdits } from './replica';
@@ -172,10 +173,6 @@ export async function duplicateBoard(id: string): Promise<string> {
   if (!scene) throw new BoardProblem('offline');
   return createBoard({ title: copyTitle(scene.title), scene });
 }
-
-/** The addition is in the language of the title, whatever language the page has. */
-export const copyTitle = (title: string) =>
-  title && (textDir(title, 'ar') === 'rtl' ? `${title} (نسخة)` : `${title} (copy)`);
 
 export interface AllBoards {
   /** null when not a single board could be read. */

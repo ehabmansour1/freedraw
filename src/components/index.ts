@@ -1,6 +1,7 @@
 export { Button, LinkButton, type ButtonProps, type LinkButtonProps } from './Button';
 export { ColorSwatches, type ColorSwatchesProps } from './ColorSwatches';
 export { ContextMenu, type ContextMenuProps } from './ContextMenu';
+export { CopyButton, type CopyButtonProps } from './CopyButton';
 export { cx } from './cx';
 export { Dialog, type DialogProps } from './Dialog';
 export { EmptyState, type EmptyStateProps } from './EmptyState';

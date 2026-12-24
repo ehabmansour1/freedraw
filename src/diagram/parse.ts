@@ -1,7 +1,7 @@
 import { Draft, type Look } from './draft';
 import { isMermaid, parseMermaid } from './mermaid';
 import type { DiagramNode, ParsedDiagram } from './types';
-import { bilingual, isAnswer, isQuestion, keyOf, readsRtl, splitStatus, tidy } from './words';
+import { answerOf, bilingual, isAnswer, isQuestion, isTooLong, keyOf, LONGEST, readsRtl, SHORT_ANSWER, splitStatus, tidy } from './words';
 
 /**
  * One statement per line, the same signs in Arabic and English:
@@ -16,6 +16,7 @@ import { bilingual, isAnswer, isQuestion, keyOf, readsRtl, splitStatus, tidy } f
  *   عربي | English                         both languages
  *
  * Lines without a single arrow are steps in their order, or a mind map when they are indented.
+ * There, "then" is a word like any other: see `wordsConnect`.
  */
 
 interface Line {
@@ -63,14 +64,16 @@ function readLines(text: string): Line[] {
   });
 }
 
-/** Splits a line at its arrows: always one more piece than signs. */
-function split(text: string): { pieces: string[]; signs: Sign[] } {
+/** Splits a line at its arrows: always one more piece than signs. `words`: "then" and ثم are arrows, too. */
+function split(text: string, words: boolean): { pieces: string[]; signs: Sign[] } {
   const pieces: string[] = [];
   const signs: Sign[] = [];
   const rtl = readsRtl(text);
   let at = 0;
   for (const m of text.matchAll(SIGN)) {
     const g = m.groups!;
+    // In a label it only joins two words: "Request -> Approval : if complete then forward".
+    if (g.word && (!words || (pieces.length > 0 && splitLabel(text.slice(at, m.index).trim())[1]))) continue;
     pieces.push(text.slice(at, m.index).trim());
     at = m.index + m[0].length;
     if (g.both) signs.push({ kind: 'flow', both: true, reversed: false });
@@ -96,12 +99,16 @@ class Reader {
   private readonly draft = new Draft();
   private last: DiagramNode | null = null;
   /** Questions in the order they came, with the answers they already have. */
-  private readonly questions: { node: DiagramNode; indent: number; answers: Set<string> }[] = [];
+  private readonly questions: { node: DiagramNode; indent: number; answers: Set<'yes' | 'no'> }[] = [];
   /** The answer line before this one: "no" belongs to the same question as the "yes" next to it. */
   private answered: { indent: number; question: Reader['questions'][number] } | null = null;
   private lane: { id: string; indent: number; loose: boolean; from: number } | null = null;
 
-  constructor(private readonly lines: Line[], private readonly known: Set<string>) {}
+  constructor(private readonly lines: Line[], private readonly known: Set<string>, private readonly connected: { drawn: boolean; words: boolean }) {}
+
+  private split(text: string) {
+    return split(text, this.connected.words);
+  }
 
   private title(line: Line) {
     const { diagram } = this.draft;
@@ -111,7 +118,7 @@ class Reader {
 
   /** Opens a lane, or finds out that the line is outside the open one. */
   private track(line: Line, i: number): boolean {
-    if (/[:：]$/.test(line.text) && !isAnswer(line.text.slice(0, -1)) && !split(line.text).signs.length) {
+    if (/[:：]$/.test(line.text) && !isAnswer(line.text.slice(0, -1)) && !this.split(line.text).signs.length) {
       const next = this.lines[i + 1];
       // Indenting is hard on a phone: without it a lane lasts until an empty line or the next lane.
       const loose = !next || next.indent <= line.indent;
@@ -137,16 +144,15 @@ class Reader {
   }
 
   private questionFor(answer: string, indent: number) {
-    const key = keyOf(answer);
-    const open = this.questions.filter((q) => !q.answers.has(key));
+    const key = answerOf(answer);
+    const open = this.questions.filter((q) => !key || !q.answers.has(key));
     const sibling = this.answered?.indent === indent && open.includes(this.answered.question) ? this.answered.question : null;
     return sibling ?? open.findLast((q) => q.indent < indent) ?? open.at(-1) ?? null;
   }
 
   private statement(line: Line) {
-    // "yes: Approval" is a short way to write "yes -> Approval".
-    const text = line.text.replace(/^(نعم|لا|yes|no)\s*[:：]\s*(?=\S)/i, '$1 -> ');
-    const { pieces, signs } = split(text);
+    const text = line.text.replace(SHORT_ANSWER, '$1 -> ');
+    const { pieces, signs } = this.split(text);
     if (!signs.length) {
       const back = GOES_BACK.exec(text);
       const [to, label] = splitLabel(back?.[2] ?? '');
@@ -170,12 +176,13 @@ class Reader {
         this.draft.error(line.no, first ? 'اكتب الخطوة التي يبدأ منها السهم' : 'اكتب الخطوة التي يصل إليها السهم', first ? 'Write the step the arrow starts from' : 'Write the step the arrow points to');
         return;
       }
-      if (isAnswer(raw) && i < signs.length) {
+      const said = answerOf(raw);
+      if (said && i < signs.length) {
         const question = i ? this.questions.find((q) => q.node === current) : this.questionFor(raw, line.indent);
         if (question) {
           current = question.node;
           answer = raw;
-          question.answers.add(keyOf(raw));
+          question.answers.add(said);
           if (!i) this.answered = { indent: line.indent, question };
           continue;
         }
@@ -188,7 +195,8 @@ class Reader {
       if (!node) return;
       if (current) {
         const sign = signs[i - 1];
-        if (label && isAnswer(label)) this.questions.find((q) => q.node === current)?.answers.add(keyOf(label));
+        const way = answerOf(label);
+        if (way) this.questions.find((q) => q.node === current)?.answers.add(way);
         const [from, to] = sign.reversed ? [node, current] : [current, node];
         this.draft.arrow(from, to, sign, bilingual(label || answer));
       }
@@ -199,12 +207,11 @@ class Reader {
   }
 
   read(): ParsedDiagram {
-    const arrows = this.lines.some((l) => split(l.text).signs.length || /^(?:نعم|لا|yes|no)\s*[:：]\s*\S/i.test(l.text));
     this.lines.forEach((line, i) => {
       if (line.text.startsWith('#')) this.title(line);
       else if (!this.track(line, i)) this.statement(line);
     });
-    if (!arrows) this.inOrder();
+    if (!this.connected.drawn && !this.connected.words) this.inOrder();
     return this.draft.result();
   }
 
@@ -251,11 +258,37 @@ function readTree(lines: Line[]): ParsedDiagram {
 
 function isTree(lines: Line[]): boolean {
   const items = lines.filter((l) => !l.text.startsWith('#'));
-  if (items.some((l) => split(l.text).signs.length || /^(?:نعم|لا|yes|no)\s*[:：]/i.test(l.text))) return false;
+  if (items.some((l) => split(l.text, false).signs.length || SHORT_ANSWER.test(l.text) || (/[:：]$/.test(l.text) && isAnswer(l.text.slice(0, -1))))) return false;
   const depths = new Set(items.map((l) => l.indent));
   if (depths.size < 2 || items[0].indent !== Math.min(...depths)) return false;
   // "Purchasing:" with one level under it is a lane with its steps.
   return depths.size > 2 || !items.some((l, i) => /[:：]$/.test(l.text) && items[i + 1]?.indent > l.indent);
+}
+
+const keysIn = (line: Line, words: boolean) => split(line.text, words).pieces.map((p) => keyOf(splitStatus(splitLabel(p)[0]).text));
+
+/** Does the text have arrows, also such as "yes: Approval"? */
+const hasArrows = (lines: Line[]) => lines.some((l) => !l.text.startsWith('#') && (split(l.text, false).signs.length > 0 || SHORT_ANSWER.test(l.text)));
+
+/**
+ * "Request then Approval" is an arrow, but "Check stock, then order more" in a
+ * list is one step. In a text without other arrows the word counts as one when a
+ * line can mean nothing else, when every line has it, or when it leads to or from
+ * a step that another line names, too.
+ */
+function wordsConnect(lines: Line[]): boolean {
+  const steps = lines.filter((l) => !l.text.startsWith('#') && !/[:：]$/.test(l.text));
+  const read = steps.map((l) => ({ keys: keysIn(l, true), first: split(l.text, true).pieces[0] }));
+  const joined = read.filter(({ keys }) => keys.length > 1);
+  if (!joined.length) return false;
+  return joined.length === read.length || joined.some((line) => !line.first || isAnswer(line.first) || read.some((other) => other !== line && other.keys.some((key) => key && line.keys.includes(key))));
+}
+
+function read(lines: Line[]): ParsedDiagram {
+  if (isTree(lines)) return readTree(lines);
+  const drawn = hasArrows(lines);
+  const words = drawn || wordsConnect(lines);
+  return new Reader(lines, new Set(lines.flatMap((l) => keysIn(l, words))), { drawn, words }).read();
 }
 
 /** Reads a diagram. Lines that cannot be understood become errors, the rest is still drawn. */
@@ -263,7 +296,9 @@ export function parseDiagram(text: string): ParsedDiagram {
   if (isMermaid(text)) return parseMermaid(text);
   const lines = readLines(text);
   if (!lines.length) return new Draft().result();
-  if (isTree(lines)) return readTree(lines);
-  const known = new Set(lines.flatMap((l) => split(l.text).pieces.map((p) => keyOf(splitStatus(splitLabel(p)[0]).text))));
-  return new Reader(lines, known).read();
+  const { diagram, errors } = read(lines);
+  const cut = lines.filter((l) => split(l.text, true).pieces.some((piece) => splitLabel(piece).some(isTooLong))).map(({ no }) => ({
+    line: no, message: { ar: `في هذا السطر نص أطول من ${LONGEST} حرف، ولم يُرسم منه إلا أوله`, en: `This line has a text of more than ${LONGEST} characters. Only its beginning is drawn` },
+  }));
+  return { diagram, errors: cut.length ? [...errors, ...cut].sort((a, b) => a.line - b.line) : errors };
 }

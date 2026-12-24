@@ -11,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: ['/', '/api/share/'],
-      disallow: ['/api/', '/d/', '/draw', '/new', '/open', '/boards', '/account', '/offline', '/embed/'],
+      disallow: ['/api/', '/d/', '/draw', '/new', '/open', '/boards', '/account', '/connect', '/offline', '/embed/'],
     },
     sitemap: `${publicUrl()}/sitemap.xml`,
   };

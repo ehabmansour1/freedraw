@@ -105,6 +105,24 @@ export function laneSketch(lang: Lang, wide: boolean, status: Record<Step, Statu
 
 export const stepName = (step: Step, lang: Lang) => STEP_NAMES[step][lang === 'ar' ? 0 : 1];
 
+/** What an AI app draws, after the first, the second and the third sentence. The three steps come first. */
+export function assistantSketch(lang: Lang, wide: boolean, said: number): El[] {
+  return drawing('assistant', lang, (b) => {
+    const [w, h] = wide ? [164, 84] : [178, 78];
+    const at = (i: number) => (wide ? { x: i * 236, y: 40, w, h } : { x: 0, y: i * 112, w, h });
+    const status = (key: StatusKey) => (said > 2 ? { status: key } : {});
+    const ask = b.shape(at(0), ['تقديم الطلب', 'File the request'], undefined, { fontSize: 23, kind: 'round', ...status('done') });
+    const agree = b.shape(at(1), ['موافقة المدير', 'Manager agrees'], undefined, { fontSize: 23, ...status('done') });
+    const leave = b.shape(at(2), ['تبدأ الإجازة', 'Leave begins'], undefined, { fontSize: 23, kind: 'round', ...status('ready') });
+    const down = wide ? {} : { from: [0.5, 1] as [number, number], to: [0.5, 0] as [number, number] };
+    b.link(ask, agree, 'flow', down);
+    b.link(agree, leave, 'flow', down);
+    if (said < 2) return;
+    const back = wide ? { from: [0.5, 1] as [number, number], to: [0.5, 1] as [number, number], bend: -58 } : { from: [1, 0.5] as [number, number], to: [1, 0.5] as [number, number], bend: 62 };
+    b.link(agree, ask, 'return', { ...back, label: ['رُفض', 'Refused'], fontSize: 18 });
+  });
+}
+
 type Turn = readonly [x: number, y: number];
 
 /** A circle as a hurried hand draws it. */

@@ -27,6 +27,7 @@ Most whiteboards treat Arabic as an afterthought: text jumps around, arrows poin
 - **Statuses with meaning** — done, ready, in progress, waiting: each has its own hatching, and returns, resubmits and syncs have their own arrows.
 - **Open it and draw** — no sign-up. An account takes one minute and brings your boards along.
 - **Works without internet** — install it like an app; changes are sent when the connection is back.
+- **Say it, and your AI assistant draws it** — connect Claude, ChatGPT, Cursor or any other MCP app to your boards and watch it work.
 - **Your files are yours** — PNG, SVG, PDF, video, a self-contained interactive page, or an open `.freedraw` file.
 
 <p align="center">
@@ -84,6 +85,30 @@ Every frame is a slide. While presenting you have a laser, a pen whose ink fades
 
 Excalidraw files can be opened too, and **PDF files**: up to 30 pages become frames to write on.
 
+## Connect an AI app
+
+freedraw is also a remote [MCP](https://modelcontextprotocol.io) server, so an AI assistant can work on your boards. The address:
+
+```
+https://freedraws.vercel.app/mcp
+```
+
+Add it to the app, sign in, press **Allow**. No key to copy. [Every app step by step](https://freedraws.vercel.app/ai); in Claude Code it is one line:
+
+```bash
+claude mcp add --transport http --scope user freedraw https://freedraws.vercel.app/mcp
+```
+
+| It can | |
+|---|---|
+| **Boards** | List, search, create, rename, star, copy, move to the trash and back · start from a template, or add one, or parts of another board, to a board you have · open `.freedraw` and Excalidraw files |
+| **Draw** | Shapes, notes, texts, arrows, frames, tables, timelines, pen strokes, pictures, legends · a whole flowchart or mind map from text |
+| **Edit** | Texts in both languages, colours, statuses, badges, links · move, align, tidy, group, lock, layers · rows, columns, milestones |
+| **Share and save** | View or edit link, QR code, embed code · versions · PNG, SVG, PDF, interactive page, `.freedraw` |
+| **With you** | Appears on the open board by name, and you can follow it · links that open at one place, ready to present or to save as a video · turns the slides while you talk · shows the board inside the chat, in apps that support it |
+
+You decide for each app whether it may change things or only look, and disconnect it on your account page at any time. Before it changes what you drew, and before it changes a lot at once, the board as it was is kept in the version history. It cannot delete a board for good, and never sees your password.
+
 ## On the phone
 
 Two fingers move and zoom, a tap with two undoes, a tap with three redoes. With a stylus the palm is ignored.
@@ -129,6 +154,9 @@ Make a recovery code on the account page while you are signed in, and keep it so
 **How large can a board be?**
 5,000 elements, 200 pictures and 60 MB; an account holds 500 boards and 250 MB. Large pictures are scaled down when you add them.
 
+**What does an AI app see?**
+Only your own boards, and only after you allow it. What it reads goes to the company that runs the app.
+
 **Can I run my own copy?**
 Yes, see below. It needs a Node host and a SQLite or [Turso](https://turso.tech) database.
 
@@ -151,11 +179,11 @@ npm run e2e        # browser tests with the installed Chrome
 
 **Your own on Vercel:** import the repository, add the Turso integration, and set `BETTER_AUTH_SECRET` (`openssl rand -base64 32`). Google sign-in and reset mails switch on with their own variables, see [.env.example](.env.example).
 
-It is built with Next.js, React, a canvas engine of its own, Better Auth, Drizzle and SQLite. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together.
+It is built with Next.js, React, a canvas engine of its own, Better Auth, Drizzle, SQLite and the MCP SDK. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together.
 
 ## Privacy
 
-No ads, no trackers, no analytics. Without an account, drawings never leave the device. With one, they are stored to show them to you and to whoever you give a link. Deleting the account deletes its boards and links. More on the [privacy page](https://freedraws.vercel.app/privacy).
+No ads, no trackers, no analytics. Without an account, drawings never leave the device. With one, they are stored to show them to you and to whoever you give a link. An AI app reaches your boards only if you connect it, until you disconnect it. Deleting the account deletes its boards and links. More on the [privacy page](https://freedraws.vercel.app/privacy).
 
 ## License
 

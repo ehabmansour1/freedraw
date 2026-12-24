@@ -66,11 +66,23 @@ function touchArea(el: El): string {
   return `<path d="${d}Z" fill="none" stroke-width="12" pointer-events="${el.type === 'frame' ? 'stroke' : 'all'}"/>`;
 }
 
-export async function exportHtml(scene: Scene, o: ExportOptions): Promise<Blob> {
-  const part = subset(scene, o.ids);
+export interface PageParts {
+  /** Font rules and the style of the controls. */
+  css: string;
+  /** What goes inside the svg element: pictures, paper, and the drawing in both languages. */
+  drawing: string;
+  viewBox: string;
+  /** For the script, see viewer.ts. */
+  view: { lang: Lang; box: Record<Lang, Box>; title: Record<Lang, string>; look?: Record<Lang, Box> };
+}
+
+/** Everything the page is made of. `site`: where the fonts are, for a page that may fetch them instead of carrying them. */
+export async function pageParts(scene: Scene, o: ExportOptions, site?: string): Promise<{ parts: PageParts; part: Scene }> {
+  const whole = subset(scene, o.ids);
   await loadFonts();
-  const { ids, defs, files } = pictures(part.files);
-  const views = LANGS.map((lang) => viewOf(part, { ...o, lang, box: o.box && (lang === o.lang ? o.box : mirrorBox(o.box)) }));
+  const { ids, defs, files } = pictures(whole.files);
+  const part = { ...whole, files };
+  const views = LANGS.map((lang) => viewOf(whole, { ...o, lang, box: o.box && (lang === o.lang ? o.box : mirrorBox(o.box)) }));
   const ops: Op[] = [];
   const { lines, nodes } = connections(part.elements);
   const drawings = views.map(({ lang, els, ctx }) => {
@@ -94,9 +106,23 @@ export async function exportHtml(scene: Scene, o: ExportOptions): Promise<Blob> 
   const box = Object.fromEntries(views.map((v) => [v.lang, v.box])) as Record<Lang, Box>;
   const title = { ar: titleIn(part, 'ar'), en: titleIn(part, 'en') };
   const own = box[o.lang];
+  const [fonts, back] = await Promise.all([site === undefined ? fontCss(ops, 'embed') : fontCss(ops, 'link', site), sheet(whole, o, own)]);
+  return {
+    part,
+    parts: {
+      css: fonts + viewerCss(o.theme, own.w >= own.h),
+      drawing: `<defs>${defs}</defs>${back}\n${drawings.join('\n')}\n`,
+      viewBox: [own.x, own.y, own.w, own.h].map(num).join(' '),
+      view: { lang: o.lang, box, title },
+    },
+  };
+}
+
+export async function exportHtml(scene: Scene, o: ExportOptions): Promise<Blob> {
+  const { part, parts: { css, drawing, viewBox, view } } = await pageParts(scene, o);
+  const { title } = view;
   const fingerprint = toBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(VIEWER_SCRIPT))));
   const policy = `default-src 'none'; script-src 'sha256-${fingerprint}'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'`;
-  const [fonts, back] = await Promise.all([fontCss(ops, 'embed'), sheet(part, o, own)]);
 
   return new Blob([
     `<!DOCTYPE html>
@@ -107,16 +133,14 @@ export async function exportHtml(scene: Scene, o: ExportOptions): Promise<Blob> 
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="generator" content="freedraw">
 <title>${escapeHtml(title[o.lang])}</title>
-<style>${fonts}${viewerCss(o.theme, own.w >= own.h)}</style>
+<style>${css}</style>
 </head>
 <body>
-<svg id="board" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="${escapeHtml(title[o.lang])}" text-rendering="geometricPrecision" viewBox="${[own.x, own.y, own.w, own.h].map(num).join(' ')}">
-<defs>${defs}</defs>${back}
-${drawings.join('\n')}
-</svg>
+<svg id="board" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="${escapeHtml(title[o.lang])}" text-rendering="geometricPrecision" viewBox="${viewBox}">
+${drawing}</svg>
 ${viewerControls(o.lang)}
-${jsonBlock('view', { lang: o.lang, box, title })}
-${jsonBlock('freedraw', { ...part, files })}
+${jsonBlock('view', view)}
+${jsonBlock('freedraw', part)}
 <script>${VIEWER_SCRIPT}</script>
 </body>
 </html>

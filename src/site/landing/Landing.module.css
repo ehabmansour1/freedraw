@@ -110,6 +110,15 @@
   aspect-ratio: 646 / 300;
 }
 
+.assistant {
+  aspect-ratio: 646 / 330;
+}
+
+.words > a {
+  justify-self: start;
+  margin-block-start: 6px;
+}
+
 .hands {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -199,6 +208,10 @@
 
   .mirror {
     aspect-ratio: 346 / 372;
+  }
+
+  .assistant {
+    aspect-ratio: 346 / 480;
   }
 
   .stage {

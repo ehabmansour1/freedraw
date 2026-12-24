@@ -53,6 +53,10 @@ export const BOARD_COMMANDS: Command[] = [
     enabled: (_editor, env) => !!env.openHistory, run: (_editor, env) => env.openHistory?.(),
   },
   {
+    id: 'connect-ai', group: 'board', title: { ar: 'ربط تطبيق ذكاء اصطناعي…', en: 'Connect an AI app…' }, keywords: 'كلود شات جي بي تي mcp claude chatgpt cursor assistant',
+    enabled: (_editor, env) => !!env.connectAi, run: (_editor, env) => env.connectAi?.(),
+  },
+  {
     id: 'duplicate-board', group: 'board', viewer: true, title: { ar: 'إنشاء نسخة من اللوحة', en: 'Make a copy of the board' }, keywords: 'نسخ لوحاتي duplicate',
     enabled: (_editor, env) => !!env.duplicate, run: (_editor, env) => env.duplicate?.(),
   },

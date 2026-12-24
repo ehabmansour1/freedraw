@@ -1,7 +1,8 @@
 import { bakeLine, type Resolve } from '@/engine/connect';
 import { boundsOf, center } from '@/engine/geometry';
 import { mirrorEl } from '@/engine/mirror';
-import type { El, Pt, Scene } from '@/engine/types';
+import { statusesOn } from '@/engine/render/board';
+import type { El, Pt, Scene, StatusKey } from '@/engine/types';
 import { els, newId, type Editor, type EditorActions, type EditorState } from '../store';
 import { firstLook } from './camera';
 import { movingSet, rehomed, resolver, wholeGroups } from './units';
@@ -72,9 +73,13 @@ export function insertScene(editor: Editor, scene: Scene, at?: Pt) {
   const list = scene.elements.filter((el) => !el.deleted);
   if (!list.length) return;
   for (const file of Object.values(scene.files)) if (!s.files[file.id]) s.addFile(file);
-  // Names that a template gives to its statuses must not rename those of a board in use.
-  const names = { ...scene.settings.statusNames, ...s.settings.statusNames };
-  if (Object.keys(names).length > Object.keys(s.settings.statusNames).length) s.setSettings({ statusNames: names });
+  // Names that a drawing gives to its statuses must not rename what is on a board already.
+  const [there, own] = [statusesOn(els(s)), statusesOn(list)];
+  const fresh = Object.entries(scene.settings.statusNames).filter(([key]) => {
+    const status = key as StatusKey;
+    return !s.settings.statusNames[status] && (empty || (own.has(status) && !there.has(status)));
+  });
+  if (fresh.length) s.setSettings({ statusNames: { ...s.settings.statusNames, ...Object.fromEntries(fresh) } });
   insertEls(editor, scene.settings.baseLang === s.viewLang ? list : list.map(mirrorEl), at);
   if (empty) firstLook(editor, 1);
 }
@@ -85,7 +90,7 @@ export const STEP = 24;
 /** Copies of `ids` moved by (dx, dy), by the id of their original. Writes nothing. */
 export function copiesOf(s: EditorState & EditorActions, ids: string[], by: Pt): Map<string, El> {
   // What moves together is copied together: a frame comes with its content.
-  const wanted = new Set([...ids, ...movingSet(s, ids)]);
+  const wanted = movingSet(s, ids, { locked: true });
   const list = els(s).filter((el) => wanted.has(el.id));
   const whole = wholeGroups(s, list);
   const copies = cloneEls(list, resolver(s), (g) => whole.has(g));

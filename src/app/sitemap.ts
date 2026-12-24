@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${site}/`, alternates: { languages }, priority: 1 },
     { url: `${site}/en`, alternates: { languages }, priority: 0.8 },
+    { url: `${site}/ai`, priority: 0.6 },
     { url: `${site}/privacy`, priority: 0.3 },
   ];
 }

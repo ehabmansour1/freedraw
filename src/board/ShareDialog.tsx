@@ -1,8 +1,8 @@
 'use client';
 
-import { Check, Copy, RefreshCw, Share2 } from 'lucide-react';
+import { RefreshCw, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, confirmDialog, Dialog, LinkButton, Segmented, Spinner, Tabs, toast } from '@/components';
+import { Button, confirmDialog, CopyButton, Dialog, LinkButton, Segmented, Spinner, Tabs, toast } from '@/components';
 import type { Lang } from '@/engine/types';
 import { useI18n } from '@/i18n';
 import { loginPath } from '@/site/next-path';
@@ -10,6 +10,7 @@ import { useAccount } from '@/sync/account';
 import type { Refusal } from '@/sync/api';
 import { changeShare, knownShare, readShare, type Share } from '@/sync/server-side';
 import type { ShareMode } from '@/sync/types';
+import { embedCode } from './embed';
 import { bringBoard } from './guest-boards';
 import { linkIn } from './link-lang';
 import { qrCode, qrPath } from './qr';
@@ -222,31 +223,6 @@ function Sharing({ board, prepare, onChange }: Pick<ShareDialogProps, 'board' | 
   );
 }
 
-const COPIED_FOR = 2_500;
-
-function CopyButton({ text, label, primary }: { text: string; label: string; primary?: boolean }) {
-  const { t } = useI18n();
-  const [copied, setCopied] = useState(0);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(0), COPIED_FOR);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(Date.now());
-    } catch {
-      toast(t('لم يسمح المتصفح بالنسخ. حدّد النص وانسخه بنفسك.', 'The browser did not allow copying. Select the text and copy it yourself.'), { tone: 'error' });
-    }
-  };
-  return (
-    <Button variant={primary ? 'primary' : 'plain'} icon={copied ? <Check /> : <Copy />} onClick={() => void copy()}>
-      <span aria-live="polite">{copied ? t('نُسخ', 'Copied') : label}</span>
-    </Button>
-  );
-}
-
 function LinkPanel({ url, title }: { url: string; title: string }) {
   const { t } = useI18n();
   const text = title ? t(`لوحة «${title}»`, `Board “${title}”`) : t('لوحة على رسم حُر', 'A board on freedraw');
@@ -297,12 +273,9 @@ function QrPanel({ url }: { url: string }) {
   );
 }
 
-const escapeAttribute = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-
 function EmbedPanel({ url, title }: { url: string; title: string }) {
   const { t } = useI18n();
-  const src = url.replace('/s/', '/embed/');
-  const code = `<iframe src="${src}" title="${escapeAttribute(title || 'freedraw')}" width="100%" height="480" style="border:1px solid #dee2e6;border-radius:10px" loading="lazy" allowfullscreen></iframe>`;
+  const code = embedCode(url, title);
   return (
     <div className={s.panel}>
       <p className={s.note}>{t('الصق هذا في صفحة موقعك. تظهر اللوحة فيها للمشاهدة فقط.', 'Paste this into a page of your website. The board shows up there for viewing only.')}</p>

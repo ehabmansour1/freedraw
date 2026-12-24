@@ -17,6 +17,8 @@ export interface EditorEnv {
   /** Copies the board into the visitor's own boards and opens it. */
   duplicate?: () => void;
   newBoard?: () => void;
+  /** How an AI app gets to the boards of this account. */
+  connectAi?: () => void;
   signIn?: () => void;
   /** Sends what is not saved yet, for Ctrl+S: SyncHandle.flush. */
   save?: () => Promise<void>;

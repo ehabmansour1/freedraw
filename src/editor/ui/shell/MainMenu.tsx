@@ -10,7 +10,7 @@ import { menuItems, type MenuEntry } from './use-command';
 
 const BOARD: MenuEntry[] = [
   'new-board', 'templates', 'open-file', 'duplicate-board', '-',
-  'export', 'copy-image', 'print', 'history', '-',
+  'export', 'copy-image', 'print', 'history', 'connect-ai', '-',
   'present', 'search', 'palette', 'outline', 'replay', '-',
   { id: 'theme', ar: 'المظهر', en: 'Theme', icon: <Palette />, items: THEMES.map((o) => ({ id: `theme-${o.value}`, ...o.name })) },
   { id: 'paper', ar: 'الورقة', en: 'Paper', icon: <FileText />, items: PAPERS.map((o) => ({ id: `paper-${o.value}`, ...o.name })) },

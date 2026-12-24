@@ -3,7 +3,7 @@ import type { AuthFailure } from './auth-messages';
 /**
  * One shape for every answer about the account. Better Auth returns `{ data,
  * error }`, throws when there is no network, and says how long to wait in a
- * header only; our own recovery routes answer `{ error }`.
+ * header only; our own routes answer `{ error }`.
  */
 export type Answer<T> = { data: T; failure: null } | { data: null; failure: AuthFailure };
 
@@ -30,9 +30,9 @@ export async function ask<T>(call: (options: ClientOptions) => Promise<ClientRes
   }
 }
 
-export async function askRecovery<T>(method: 'GET' | 'POST', path = '', body?: object): Promise<Answer<T>> {
+export async function askApi<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object): Promise<Answer<T>> {
   try {
-    const res = await fetch(`/api/recovery${path}`, {
+    const res = await fetch(path, {
       method,
       ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
@@ -43,3 +43,5 @@ export async function askRecovery<T>(method: 'GET' | 'POST', path = '', body?: o
     return { data: null, failure: {} };
   }
 }
+
+export const askRecovery = <T>(method: 'GET' | 'POST', path = '', body?: object) => askApi<T>(method, `/api/recovery${path}`, body);

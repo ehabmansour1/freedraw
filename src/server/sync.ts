@@ -2,10 +2,10 @@ import { eq, type SQL } from 'drizzle-orm';
 import type { El } from '@/engine/types';
 import { equal } from '@/sync/merge';
 import type { Accepted, Copy, Peer, RejectedElement, Role } from '@/sync/types';
-import { reachable, requireRole, roleOf, type Board, type Caller } from './access';
+import { isAiClient, reachable, requireRole, roleOf, type Board, type Caller } from './access';
 import { getDb, type Db, type Statement } from './db';
 import { HttpError } from './errors';
-import { KEEP, MAX_ELEMENTS, MAX_VERSION_JUMP, NUDGE_BYTES, PAGE_BYTES, SLACK_BYTES, SNAPSHOT_EVERY } from './limits';
+import { KEEP, MAX_ELEMENTS, MAX_VERSION_JUMP, NUDGE_BYTES, PAGE_BYTES, PRESENCE_TTL, SLACK_BYTES, SNAPSHOT_EVERY } from './limits';
 import { drawing } from './schema';
 import { isFull, leftoverStatements, limitStatement, makeRoom, recountStatement } from './storage';
 import {
@@ -91,6 +91,9 @@ async function tryPush(db: Db, id: string, who: Caller, input: SyncInput, search
   const { winners, claims, full, ignored, crowded, grows, left } = judge(valid, old, board, spare.bytes);
   if (crowded && !searched && (await makeRoom(id))) return tryPush(db, id, who, input, true);
   // Editing beats deleting, for a whole board too. Its link is closed in the trash, so only the owner gets here.
+  // An AI app never brings a board back by the way: the person may have put it there while the app was at it.
+  const byApp = isAiClient(input.client);
+  if (byApp && board.trashedAt !== null) throw new HttpError(409, 'trashed');
   const revive = board.trashedAt !== null && winners.some(({ el }) => !el.deleted);
   const changes: Changes = { winners, revive, ...metaChanges(input, board) };
   const statements: Statement[] = [countStatement(db, key, PUSHES.window, now)];
@@ -102,7 +105,7 @@ async function tryPush(db: Db, id: string, who: Caller, input: SyncInput, search
     );
   }
   if (hasChanges(changes)) {
-    statements.push(...pushStatements(db, board, changes, old, now));
+    statements.push(...pushStatements(db, board, changes, old, now, byApp));
     // Beyond the slack already, judge only lets in what the same push makes room for.
     if (grows && spare.bytes > -SLACK_BYTES) statements.push(limitStatement(db, id, SLACK_BYTES));
     if (input.push) {
@@ -204,6 +207,11 @@ function judge(valid: Pushed[], old: Map<string, StoredRow>, board: Board, spare
     let el = pushed.el.version > top ? { ...pushed.el, version: top } : pushed.el;
     const bytes = growth.get(pushed);
     if (bytes !== undefined) {
+      // One element has to fit in an answer, or nobody could open the board any more.
+      if (!el.deleted && bytes > 0 && bytes + (old.get(el.id)?.bytes ?? 0) > PAGE_BYTES) {
+        full.push({ id: el.id, code: 'limit' });
+        continue;
+      }
       const tooBig = bytes > 0 && bytes > left + (bytes <= NUDGE_BYTES ? slack : 0);
       crowded ||= tooBig;
       if (!el.deleted && (tooBig || (gains(pushed) > 0 && room <= 0))) {
@@ -240,7 +248,7 @@ const mustReset = ({ since, after }: Cursor, rev: number, { purgedRev }: Board) 
 /* ---------------------------------------------------------------- answering */
 
 interface Outcome {
-  board: Board;
+  board: Board & { assisted: number };
   role: Role;
   reset: boolean;
   rows: PageRow[];
@@ -278,12 +286,20 @@ function answer({ board, role, reset, rows, peers, accepted, conflicts = [], rej
     read++;
   }
   const more = last && read < last.total ? last : undefined;
-  const others: Peer[] = peers.map(({ client, seenAt, data }) => ({ id: client, ...data, seen: seenAt }));
+  const now = Date.now();
+  // An app that was disconnected is gone at once, though the board still remembers it for a while.
+  const here = board.assisted ? peers : peers.filter(({ client }) => !isAiClient(client));
+  const others = here.map(({ client, seenAt, data: { turns, ...data } }): Peer => {
+    // Slides are turned for the owner only, and not for a presentation that begins later.
+    const fresh = role === 'owner' ? turns?.filter(({ key }) => key > now - PRESENCE_TTL) : undefined;
+    return { id: client, ...data, ...(fresh?.length && { turns: fresh }), seen: seenAt };
+  });
   const rest = {
     title: board.title,
     settings: board.settings,
     role,
     shareMode: board.shareMode,
+    ...(role === 'owner' && board.assisted && { assisted: true }),
     peers: role === 'view' ? [] : others,
     ...(more && { more: true, after: more.id }),
     ...(reset && { reset }),

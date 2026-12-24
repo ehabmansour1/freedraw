@@ -18,3 +18,9 @@ export const displayName = (name: string) => (name.includes('@') ? nameFromEmail
 export const shorten = (name: string) => name.trim().slice(0, MAX_NAME);
 
 export const cleanName = (name: string, email: string) => shorten(name) || nameFromEmail(email);
+
+const MAX_LABEL = 60;
+
+/** A name that a program gave itself: on one line, and without the signs that turn or hide the text around it. */
+export const cleanLabel = (name: string) =>
+  name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim().slice(0, MAX_LABEL).trim();

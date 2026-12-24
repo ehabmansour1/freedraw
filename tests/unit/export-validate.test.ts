@@ -56,6 +56,12 @@ describe('boards from outside', () => {
     storable([el]);
   });
 
+  it('refuses a few lines of text that ask for millions of cells', () => {
+    const table = { ...EVERY_TYPE.find((e) => e.type === 'table')!, cols: new Array<number>(50).fill(50), rows: new Array<number>(1_000).fill(20), cells: [] };
+    expect(() => parseElements(Array.from({ length: 30 }, (_, i) => ({ ...table, id: `t${i}` })))).toThrow('too_large');
+    expect(parseElements([table])).toHaveLength(1);
+  });
+
   it('gives a second element with the same id a new one', () => {
     const els = parseElements([shape('a'), shape('a'), { ...shape('b'), id: '../b' }]);
     expect(new Set(els.map((e) => e.id)).size).toBe(3);

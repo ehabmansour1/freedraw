@@ -1,4 +1,5 @@
 import { paintScene, type ImageSource } from '@/engine/canvas';
+import { studio } from '@/engine/studio';
 import type { Box } from '@/engine/types';
 import { deflate } from './binary';
 import type { View } from './view';
@@ -42,7 +43,7 @@ export class Raster {
 
   /** Draws one part on the canvas this object keeps for it. */
   private draw(a: Area, reading: boolean): CanvasRenderingContext2D {
-    const canvas = (this.canvas ??= document.createElement('canvas'));
+    const canvas = (this.canvas ??= studio().canvas());
     canvas.width = a.w;
     canvas.height = a.h;
     const ctx = canvas.getContext('2d', { willReadFrequently: reading });
@@ -102,5 +103,4 @@ export class Raster {
   }
 }
 
-export const canvasBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
-  new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), type, quality));
+export const canvasBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => studio().blob(canvas, type, quality);

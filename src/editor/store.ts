@@ -45,7 +45,15 @@ export interface Brush extends Style {
   align: Align;
 }
 
-export interface Peer {
+/** How an AI app takes part in what others see. Only the server writes this, see src/server/mcp/live.ts. */
+export interface Cue {
+  /** "Look here": whoever goes along with it is brought to this part of the board, in BASE space. */
+  look?: { key: number; box: Box };
+  /** For the owner's running presentation: next, back, first, last, end, or the id of a slide. */
+  turns?: { key: number; to: string }[];
+}
+
+export interface Peer extends Cue {
   id: string;
   name: string;
   color: string;
@@ -124,7 +132,7 @@ export interface EditorActions {
   setCamera(camera: Camera): void;
   zoomAt(factor: number, screen: Pt): void;
   /** z-order of the selection. */
-  reorder(ids: string[], to: 'front' | 'back' | 'forward' | 'backward'): void;
+  reorder(ids: string[], to: 'front' | 'back' | 'forward' | 'backward' | { above: string }): void;
   /** Next z key above everything. */
   topZ(count?: number): string[];
 
@@ -326,6 +334,15 @@ export function createEditor(scene?: Scene, init?: Partial<EditorState>): Editor
       remove(ids) {
         const { base, selection } = get();
         const gone = new Set(ids);
+        /** The next frame around that stays: what lay in a card on a slide lies on the slide now. */
+        const around = (frame: string | null): string | null => {
+          const seen = new Set<string>();
+          for (let id = frame; id && base[id] && !base[id].deleted && !seen.has(id); id = base[id].frame) {
+            if (!gone.has(id)) return id;
+            seen.add(id);
+          }
+          return null;
+        };
         const next: El[] = ids.flatMap((id) => (base[id] && !base[id].deleted ? [{ ...base[id], deleted: true } as El] : []));
         // Lines keep their place when what they pointed at disappears.
         for (const el of Object.values(base)) {
@@ -335,7 +352,7 @@ export function createEditor(scene?: Scene, init?: Partial<EditorState>): Editor
           if (!loose && !orphan) continue;
           // Bound ends are computed while drawing, so fix them in place first.
           const c = { ...(loose && el.type === 'line' ? bakeLine(el, (id) => lookup(base, id), (id) => gone.has(id)) : el) } as El;
-          if (orphan) c.frame = null;
+          if (orphan) c.frame = around(el.frame);
           if (c.type === 'line') {
             if (c.start && gone.has(c.start.id)) c.start = null;
             if (c.end && gone.has(c.end.id)) c.end = null;
@@ -427,6 +444,7 @@ export function createEditor(scene?: Scene, init?: Partial<EditorState>): Editor
         let at: number;
         if (to === 'front') at = rest.length;
         else if (to === 'back') at = 0;
+        else if (typeof to === 'object') at = rest.findIndex((e) => e.id === to.above) + 1;
         else {
           const edge = to === 'forward' ? picked[picked.length - 1] : picked[0];
           const below = rest.filter((e) => byZ(e, edge) < 0).length;

@@ -45,6 +45,31 @@ describe('arrows', () => {
     expect(arrows(clean('Request then Approval'))).toEqual(['Request > Approval']);
   });
 
+  it('takes "then" for a word where it cannot be an arrow', () => {
+    const steps = clean('Open the shop\nCheck stock, then order more\nClose the till');
+    expect(steps.diagram.nodes.map((n) => n.title.en)).toEqual(['Open the shop', 'Check stock, then order more', 'Close the till']);
+    expect(clean('افتح المحل\nراجع المخزون ثم اطلب\nأغلق').diagram.nodes).toHaveLength(3);
+    expect(arrows(clean('Request -> Approval : if complete then forward'))).toEqual(['Request > Approval: if complete then forward']);
+    const ideas = clean('Trip\n  Pack then leave\n    Bags\n  Book');
+    expect(ideas.diagram.nodes.some((n) => n.title.en === 'Pack then leave')).toBe(true);
+  });
+
+  it('takes "then" for an arrow where it can only be one', () => {
+    expect(arrows(clean('A then B\nB then C'))).toEqual(['A > B', 'B > C']);
+    expect(arrows(clean('A then B\nC -> D'))).toEqual(['A > B', 'C > D']);
+    expect(arrows(clean('Request\nthen Approval\nthen Payment'))).toEqual(['Request > Approval', 'Approval > Payment']);
+  });
+
+  it('does not take an arrow in the title for one between steps', () => {
+    expect(arrows(clean('# Order → Cash\nRequest\nApproval\nPayment'))).toEqual(['Request > Approval', 'Approval > Payment']);
+  });
+
+  it('says which line has too much text, instead of cutting it', () => {
+    const { errors } = parseDiagram(`Start -> ${'long '.repeat(80)}`);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].line).toBe(1);
+  });
+
   it('leaves the same letters inside words and comparisons alone', () => {
     const { diagram } = clean('ثمن الشراء -> اثمان أخرى\nهل المبلغ <= 500؟ -> authenticate');
     expect(diagram.nodes.map((n) => n.title.ar || n.title.en)).toEqual(['ثمن الشراء', 'اثمان أخرى', 'هل المبلغ <= 500؟', 'authenticate']);
@@ -97,6 +122,16 @@ describe('steps', () => {
     expect(arrows(clean(text)).slice(1)).toEqual(['هل اكتمل؟ > الاعتماد: نعم', 'هل اكتمل؟ > تعديل الطلب: لا']);
     expect(arrows(clean('Is it done?\nyes: Close\nno: Try again'))).toEqual(['Is it done? > Close: yes', 'Is it done? > Try again: no']);
     expect(arrows(clean('هل اكتمل؟ -> نعم -> الاعتماد'))).toEqual(['هل اكتمل؟ > الاعتماد: نعم']);
+  });
+
+  it('takes answers in both languages at once, and knows each of them again in one', () => {
+    const { diagram, errors } = parseDiagram('هل يكتمل؟ | Complete?\n  نعم | Yes -> شراء\n  لا | No: إرجاع\nهل يكفي؟\n  yes -> دفع\n  لا ~> شراء');
+    expect(errors).toEqual([]);
+    const named = new Map(diagram.nodes.map((n) => [n.id, n.title.ar]));
+    expect(diagram.edges.map((e) => [named.get(e.from), e.label.ar || e.label.en, named.get(e.to), e.kind])).toEqual([
+      ['هل يكتمل؟', 'نعم', 'شراء', 'flow'], ['هل يكتمل؟', 'لا', 'إرجاع', 'flow'], ['هل يكفي؟', 'yes', 'دفع', 'flow'], ['هل يكفي؟', 'لا', 'شراء', 'return'],
+    ]);
+    expect(diagram.edges[0].label).toEqual({ ar: 'نعم', en: 'Yes' });
   });
 
   it('keeps answers with their question when questions are nested', () => {

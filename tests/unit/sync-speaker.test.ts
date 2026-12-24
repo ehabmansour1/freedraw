@@ -16,6 +16,7 @@ const SECOND = 1000;
 const person = (n: number): Peer => ({ id: `p${n}`, name: 'م', color: '#000', cursor: null, selection: [], seen: 0 });
 const imageEl = (n: number): ImageEl => ({ ...(EVERY_TYPE.find((el) => el.type === 'image') as ImageEl), id: `image${n}`, fileId: picture(n).id });
 
+let presenting = false;
 let answers: Partial<SyncResponse>;
 let requests: SyncRequest[];
 let uploads: string[];
@@ -24,12 +25,12 @@ let refusePicture: { status: number; code: string } | null;
 function desk(change: Partial<StoredBoard> = {}) {
   const vault = MemoryVault.of(storedBoard('b', 'dev', { role: 'owner', shareMode: 'off', since: 1, ...change }));
   let net: NetState = {
-    reach: 'ok', stop: null, unsent: false, refused: { invalid: 0, limit: 0 }, role: change.role ?? 'owner', shareMode: change.shareMode ?? 'off', peers: [],
+    reach: 'ok', stop: null, unsent: false, refused: { invalid: 0, limit: 0 }, role: change.role ?? 'owner', shareMode: change.shareMode ?? 'off', assisted: false, peers: [],
   };
   const speaker = new Speaker(new Remote(vault, { id: 'b' }), '', {
     key: () => 'dev/b', client: () => 'dev', vault: () => vault, net: () => net,
     setNet: (patch) => void (net = { ...net, ...patch }),
-    selection: () => [], received: async () => undefined, settled: () => undefined, vanished: async () => undefined,
+    selection: () => [], presenting: () => presenting, received: async () => undefined, settled: () => undefined, vanished: async () => undefined,
     failed: async (error) => { throw error; },
   });
   let made = 0;
@@ -50,6 +51,7 @@ const sent = () => requests.filter((request) => request.elements?.length).length
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
   vi.stubGlobal('document', { hidden: false });
+  presenting = false;
   answers = {};
   requests = [];
   uploads = [];

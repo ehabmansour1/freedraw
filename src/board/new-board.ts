@@ -1,19 +1,12 @@
-import { mirrorEl } from '@/engine/mirror';
-import type { Lang, Scene } from '@/engine/types';
+import type { Lang } from '@/engine/types';
 import { createBoard } from '@/sync/boards';
 import { langOf } from './link-lang';
-
-/** The same drawing as somebody who reads the other language would have made it. */
-const inLang = (scene: Scene, lang: Lang): Scene =>
-  scene.settings.baseLang === lang
-    ? scene
-    : { ...scene, settings: { ...scene.settings, baseLang: lang }, elements: scene.elements.map((el) => mirrorEl(el)) };
 
 async function make(query: URLSearchParams, pageLang: Lang): Promise<{ id: string; unknown: boolean }> {
   const lang = langOf(query.get('lang')) ?? pageLang;
   const wanted = query.get('template');
   if (!wanted) return { id: await createBoard({ lang }), unknown: false };
-  const { TEMPLATES } = await import('@/templates');
+  const [{ TEMPLATES }, { inLang }] = await Promise.all([import('@/templates'), import('@/templates/in-lang')]);
   const template = TEMPLATES.find((item) => item.id === wanted);
   if (!template) return { id: await createBoard({ lang }), unknown: true };
   const scene = inLang(await template.build(), lang);

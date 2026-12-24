@@ -3,6 +3,7 @@ import { bakeLine } from '@/engine/connect';
 import { growBox } from '@/engine/geometry';
 import { mirrored } from '@/engine/mirror';
 import { sceneBox, type RenderCtx } from '@/engine/render';
+import { studio } from '@/engine/studio';
 import { pick } from '@/engine/theme';
 import type { Bi, Box, El, Lang, Paper, Scene } from '@/engine/types';
 import type { ExportOptions } from './options';
@@ -69,8 +70,10 @@ export function viewOf(scene: Scene, o: Omit<ExportOptions, 'ids'>): View {
 
 /** Decoded pictures of a board, ready to be drawn. */
 export async function loadImages(scene: Scene): Promise<ImageCache> {
-  const images = new ImageCache((id) => scene.files[id]);
-  await images.ready(Object.keys(scene.files));
+  const ids = Object.keys(scene.files);
+  const { pixels } = studio();
+  const images = new ImageCache((id) => scene.files[id], undefined, pixels && pixels / ids.length);
+  await images.ready(ids);
   return images;
 }
 

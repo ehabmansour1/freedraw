@@ -25,6 +25,8 @@ export interface Ears {
   net(): NetState;
   setNet(patch: Partial<NetState>): void;
   selection(): string[];
+  /** The board is being presented here. */
+  presenting(): boolean;
   /** The answer changed rows on the device. */
   received(changed: Changed | null): Promise<void>;
   /** The server has everything there is here. */
@@ -39,7 +41,7 @@ const COLORS = ['#e03131', '#2f9e44', '#1971c2', '#f08c00', '#6741d9', '#c2255c'
 const colorOf = (client: string) => COLORS[Array.from(client).reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 
 export function samePeers(a: Peer[], b: Peer[]) {
-  const look = (list: Peer[]) => JSON.stringify(list.map(({ id, name, color, cursor, selection }) => [id, name, color, cursor, selection]));
+  const look = (list: Peer[]) => JSON.stringify(list.map(({ id, name, color, cursor, selection, look, turns }) => [id, name, color, cursor, selection, look, turns]));
   return a === b || look(a) === look(b);
 }
 
@@ -161,9 +163,10 @@ export class Speaker {
   }
 
   private poll() {
-    const { role, shareMode, peers } = this.ears.net();
+    const { role, shareMode, assisted, peers } = this.ears.net();
     const { heard, local, awake, pointing } = this;
-    return nextPoll({ now: Date.now(), role, shareMode, others: peers.length, pointing, heard, local, awake });
+    const helped = peers.some((p) => p.id.startsWith('ai-')) || (assisted && this.ears.presenting());
+    return nextPoll({ now: Date.now(), role, shareMode, assisted, helped, others: peers.length, pointing: pointing && shareMode !== 'off', heard, local, awake });
   }
 
   private runIn(ms: number, ask: boolean) {
@@ -232,12 +235,14 @@ export class Speaker {
 
   private async took({ answer, changed }: Extract<Round, { kind: 'done' }>) {
     if (!answer) return;
-    const { role, shareMode, peers } = answer;
+    const { role, shareMode, assisted = false, peers } = answer;
     const net = this.ears.net();
     const own = new Set(answer.accepted?.elements);
     if (answer.elements.some((el) => !own.has(el.id)) || !samePeers(peers, net.peers)) this.heard = Date.now();
-    this.ears.setNet({ role, shareMode, peers, stop: role === 'view' ? net.stop : null });
+    this.ears.setNet({ role, shareMode, assisted, stop: role === 'view' ? net.stop : null });
     await this.ears.received(changed.ids.length || changed.meta ? changed : null);
+    // An app may turn to a slide it has just drawn, so the drawing has to be there before the turn.
+    this.ears.setNet({ peers });
   }
 
   private succeeded(before: number) {

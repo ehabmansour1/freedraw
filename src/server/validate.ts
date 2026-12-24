@@ -121,6 +121,8 @@ const binding = z.object({ id, fx: num(-100, 100), fy: num(-100, 100) });
 const line = z.object({
   ...base,
   type: z.literal('line'),
+  // Turning the finished line would tear its ends off what they hold on to. The points say where it runs.
+  angle: num(-1_000, 1_000).transform(() => 0),
   pts: z
     .array(coord)
     .min(4)
@@ -216,6 +218,9 @@ const presenceSchema: z.ZodType<Presence> = z.object({
 });
 
 /** Elements are judged one by one later, so that a broken one does not hold up the others. */
+/** Names like these are kept for AI apps, which come through /mcp. */
+const browser = id.refine((name) => !name.startsWith('ai-'));
+
 export const syncSchema = z.object({
   client: id,
   since: count,
@@ -228,6 +233,8 @@ export const syncSchema = z.object({
   presence: presenceSchema.optional(),
 });
 export type SyncInput = z.infer<typeof syncSchema>;
+/** What a browser may send. */
+export const browserSyncSchema = syncSchema.extend({ client: browser });
 
 const MAGIC: [mime: string, test: (b: Uint8Array) => boolean][] = [
   ['image/png', (b) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)],

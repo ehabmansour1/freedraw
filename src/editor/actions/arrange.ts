@@ -2,7 +2,7 @@ import { boundsOf, unionBox } from '@/engine/geometry';
 import type { Box, El } from '@/engine/types';
 import { els, getEl, newId, selected, type Editor, type EditorState } from '../store';
 import { makeEl } from './make';
-import { hangs, movingSet, moveAll, outermost, rehomed, resolver, unitsOf, wholeGroups, type Unit } from './units';
+import { hangs, homesOf, linesAfter, movingSet, moveAll, outermost, rehomed, resolver, sharedHome, unitsOf, wholeGroups, type Unit } from './units';
 
 /** Placing, ordering and grouping what is selected. Each function is one undo step. */
 
@@ -13,8 +13,8 @@ function loose(s: EditorState): Unit[] {
   const resolve = resolver(s);
   const chosen = selected(s);
   // The content of a selected frame moves with it and has no turn of its own.
-  const frames = new Set(chosen.filter((el) => el.type === 'frame').map((el) => el.id));
-  return unitsOf(s, chosen.filter((el) => !el.locked && !hangs(el, resolve) && !(el.frame && frames.has(el.frame))));
+  const frames = new Set(chosen.filter((el) => el.type === 'frame' && !el.locked).map((el) => el.id));
+  return unitsOf(s, chosen.filter((el) => !el.locked && !hangs(el, resolve) && !homesOf(el, resolve).some((id) => frames.has(id))));
 }
 
 /** Moves whole units, each by its own distance. */
@@ -188,16 +188,24 @@ const FRAME_HEAD = 56;
 /** Draws a frame around the selection and opens its title. */
 export function wrapInFrame(editor: Editor) {
   const s = editor.getState();
-  const list = selected(s).filter((el) => el.type !== 'frame');
-  const box = boundsOf(list, resolver(s));
+  const resolve = resolver(s);
+  const chosen = selected(s);
+  const frames = new Set(chosen.filter((el) => el.type === 'frame').map((el) => el.id));
+  // A chosen frame comes in as a whole, and what is in it stays in it.
+  const list = chosen.filter((el) => !homesOf(el, resolve).some((id) => frames.has(id)));
+  const box = boundsOf(list, resolve);
   if (!box) return;
   const frame = makeEl(editor, 'frame', {
     x: box.x - FRAME_PAD, y: box.y - FRAME_HEAD, w: box.w + FRAME_PAD * 2, h: box.h + FRAME_HEAD + FRAME_PAD,
   });
+  // On a slide, the new frame becomes a part of the slide.
+  const shapes = list.filter((el) => el.type !== 'line');
+  const home = sharedHome(shapes.length ? shapes : list, resolve);
   s.begin();
-  s.put([frame, ...list.map((el) => ({ ...el, frame: frame.id }))]);
+  s.put([{ ...frame, frame: home }, ...list.map((el) => ({ ...el, frame: frame.id }))]);
+  s.put(linesAfter(editor.getState(), list.map((el) => el.id)));
   // Frames are paper under their content.
-  s.reorder([frame.id], 'back');
+  s.reorder([frame.id], home ? { above: home } : 'back');
   s.end();
   s.select([frame.id]);
   s.set({ editing: { id: frame.id, field: 'title' } });

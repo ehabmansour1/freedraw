@@ -19,10 +19,12 @@ import { TroubleBar } from './TroubleBar';
 import { useBoard, useSyncState } from './use-board';
 import { useCopy, useLeave } from './use-leave';
 import { greetIn, rememberLang } from './view-lang';
+import { useArrival } from './use-arrival';
 import s from './board.module.css';
 
 const ShareDialog = dynamic(() => import('./ShareDialog').then((m) => m.ShareDialog), { ssr: false });
 const HistoryDialog = dynamic(() => import('./HistoryDialog').then((m) => m.HistoryDialog), { ssr: false });
+const StartShow = dynamic(() => import('./StartShow').then((m) => m.StartShow), { ssr: false });
 const SignInDialog = dynamic(() => import('./SignInDialog').then((m) => m.SignInDialog), { ssr: false });
 
 export interface BoardHostProps {
@@ -88,6 +90,8 @@ function Open({ editor, handle, boardId, shareToken, embed }: OpenProps) {
     setPanel('sign-in');
   };
 
+  const [show, startShow] = useArrival(editor, !embed);
+
   useTitle(editor);
   useEffect(() => beforeUpdate(() => handle.flush()), [handle]);
   useEffect(() => name ? handle.rename(name) : undefined, [handle, name]);
@@ -115,6 +119,7 @@ function Open({ editor, handle, boardId, shareToken, embed }: OpenProps) {
       openHistory: role === 'view' ? undefined : () => setPanel('history'),
       duplicate: () => void copy(),
       newBoard: () => void leave('/new'),
+      connectAi: () => void leave('/ai'),
       signIn: () => signIn(null),
       save: () => handle.flush(),
     };
@@ -136,6 +141,7 @@ function Open({ editor, handle, boardId, shareToken, embed }: OpenProps) {
       <div className={s.board} onPointerMove={point} onPointerLeave={() => handle.sendCursor(null)}>
         <Editor editor={editor} env={env} embed={embed} />
       </div>
+      {show && <StartShow onStart={() => startShow(true)} onClose={() => startShow(false)} />}
       {panel === 'share' && (
         <Share editor={editor} handle={handle} boardId={boardId} sync={sync} onClose={close} signIn={() => signIn('share')} />
       )}

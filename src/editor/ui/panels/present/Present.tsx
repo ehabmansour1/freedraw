@@ -17,9 +17,10 @@ import { takeScreen } from './fullscreen';
 import { Ink } from './Ink';
 import { Mask } from './Mask';
 import { Overview } from './Overview';
-import { cameraOfSlide, restsOn, slidesOf, swipeTurn, turnOf, turnTo, type Turn } from './slides';
+import { cameraOfSlide, restsOn, slidesOf, swipeTurn, turnBy, turnOf, turnTo, type Turn } from './slides';
 import { Spotlight } from './Spotlight';
 import { useStage } from './stage';
+import { useCues } from './cues';
 import { useTimer } from './timer';
 import s from './Present.module.css';
 
@@ -53,7 +54,8 @@ export function Present({ before }: { before: () => Before }) {
   const [wanted, setWanted] = useState(() => {
     const { selection } = before();
     const chosen = list.findIndex((f) => board.some((e) => selection.includes(e.id) && (e.id === f.id || e.frame === f.id)));
-    return Math.max(0, chosen);
+    const index = Math.max(0, chosen);
+    return { index, id: slides.at(index)?.id };
   });
   const [tool, setTool] = useState<PresentTool | null>(null);
   const [overview, setOverview] = useState(false);
@@ -61,14 +63,15 @@ export function Present({ before }: { before: () => Before }) {
   const timer = useTimer();
   const { awake, toggle } = useAwake(root, menu || overview);
 
-  // A colleague may delete the slide that is on screen.
-  const at = Math.min(wanted, Math.max(0, slides.length - 1));
+  // Somebody may add slides before the one on screen, or delete it.
+  const same = slides.findIndex(({ id }) => id === wanted.id);
+  const at = same < 0 ? Math.min(wanted.index, Math.max(0, slides.length - 1)) : same;
   const slide = slides.at(at);
 
   const exit = () => editor.getState().set({ mode: before().mode });
-  const goTo = (index: number) => {
-    setWanted(index);
-    const to = slides.at(index);
+  const goTo = (index: number, among = slides) => {
+    const to = among.at(index);
+    setWanted({ index, id: to?.id });
     if (to) glide(editor, cameraOfSlide(to, editor.getState().viewport));
   };
   const turn = (way: Turn) => goTo(turnTo(way, at, slides.length));
@@ -105,6 +108,21 @@ export function Present({ before }: { before: () => Before }) {
     const { slide: shown } = now.current;
     if (shown) editor.getState().setCamera(cameraOfSlide(shown, { w: width, h: height }));
   }, [editor, width, height]);
+
+  // After the effect above, which would otherwise put the first slide back in front.
+  useCues(editor, (cues) => {
+    if (cues.includes('end')) {
+      exit();
+      return true;
+    }
+    // Asked for the slides of this moment: a cue often comes together with a new one.
+    const drawn = frames(editor);
+    const among = drawn.length ? slidesOf(drawn, null, lang) : slides;
+    const from = Math.max(0, among.findIndex(({ id }) => id === slide?.id));
+    const to = cues.reduce((n, cue) => turnBy(cue, n, among) ?? n, from);
+    if (among.at(to)?.id !== slide?.id) goTo(to, among);
+    return cues.length === 0 || turnBy(cues[cues.length - 1], to, among) !== null;
+  });
 
   useStage(stage, editor, {
     tap: (pointer) => (pointer === 'mouse' && framed ? turn('next') : toggle()),

@@ -1,3 +1,4 @@
+import { studio } from '../studio';
 import type { FileData } from '../types';
 
 export interface ImageSource {
@@ -11,16 +12,17 @@ export interface ImageSource {
  * often arrive after the element that shows them.
  */
 export class ImageCache implements ImageSource {
-  private readonly images = new Map<string, { image: HTMLImageElement; ready: boolean; done: Promise<void> }>();
+  private readonly images = new Map<string, { image: CanvasImageSource | null; done: Promise<void> }>();
 
   constructor(
     private readonly file: (id: string) => FileData | undefined,
     private readonly onLoad: () => void = () => {},
+    /** Pixels that one picture may have. */
+    private readonly most?: number,
   ) {}
 
-  get(fileId: string): HTMLImageElement | null {
-    const entry = this.images.get(fileId) ?? this.load(fileId);
-    return entry?.ready ? entry.image : null;
+  get(fileId: string): CanvasImageSource | null {
+    return (this.images.get(fileId) ?? this.load(fileId))?.image ?? null;
   }
 
   /** Resolves when all these pictures can be drawn or have failed. Exports wait for it. */
@@ -31,12 +33,10 @@ export class ImageCache implements ImageSource {
   private load(fileId: string) {
     const file = this.file(fileId);
     if (!file) return undefined;
-    const image = new Image();
-    image.src = file.dataUrl;
-    const entry = { image, ready: false, done: Promise.resolve() };
-    entry.done = image.decode().then(
-      () => {
-        entry.ready = true;
+    const entry: { image: CanvasImageSource | null; done: Promise<void> } = { image: null, done: Promise.resolve() };
+    entry.done = studio().picture(file.dataUrl, this.most).then(
+      (image) => {
+        entry.image = image;
         this.onLoad();
       },
       () => {

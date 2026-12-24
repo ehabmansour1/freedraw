@@ -50,21 +50,21 @@ export async function listVersions(boardId: string): Promise<VersionMeta[]> {
 }
 
 /** Keeps the board as it is now under a name. Named versions are never cleaned up. */
-export async function saveVersion(board: Board, name: string): Promise<VersionMeta> {
+export async function saveVersion(board: Board, name: string, most = MAX_NAMED_VERSIONS): Promise<VersionMeta> {
   const db = await getDb();
   // Asked before the board is read and packed, which takes long for a big one.
   const [{ named }] = await db
     .select({ named: count() })
     .from(version)
     .where(and(eq(version.drawingId, board.id), isNotNull(version.name)));
-  if (named >= MAX_NAMED_VERSIONS) throw new HttpError(413, 'limit');
+  if (named >= most) throw new HttpError(413, 'limit');
   const rows = await db
     .select({ data: element.data })
     .from(element)
     .where(and(eq(element.drawingId, board.id), eq(element.deleted, false)));
   const { data, files } = await pack(board, rows);
   const meta = { id: newVersionId(), name, rev: board.rev, count: rows.length, createdAt: Date.now() };
-  const free = sql`(select count(*) from ${version} where drawing_id = ${board.id} and name is not null) < ${MAX_NAMED_VERSIONS}`;
+  const free = sql`(select count(*) from ${version} where drawing_id = ${board.id} and name is not null) < ${most}`;
   const [, , saved] = await withRoom(board.id, () =>
     db.batch([
       db.run(sql`update ${drawing} set bytes = bytes + ${data.length} where id = ${board.id} and ${free}`),
@@ -107,10 +107,11 @@ export async function readVersion(boardId: string, versionId: string): Promise<U
 /**
  * Statements that keep the state from before a push as an automatic version.
  * `snapshotAt` is compared again, so two pushes at the same moment make one
- * snapshot. `spare`: bytes left. Counting them again is up to the caller.
+ * snapshot. The first statement stores it, if there is anything to store.
+ * `spare`: bytes left. Counting them again is up to the caller.
  */
 export async function snapshotStatements(
-  db: Db, board: Board, rows: { data: string }[], spare: number, now: number,
+  db: Db, board: Board, rows: { data: string }[], spare: number, now: number, guard = false,
 ): Promise<Statement[]> {
   const due = and(eq(drawing.id, board.id), eq(drawing.snapshotAt, board.snapshotAt));
   const checked = db.update(drawing).set({ snapshotAt: now }).where(due);
@@ -121,8 +122,8 @@ export async function snapshotStatements(
   if (data.length > spare) return [checked];
   return [
     db.run(sql`
-      insert into ${version} (id, drawing_id, name, rev, count, created_at, files, data)
-      select ${newVersionId()}, id, null, ${board.rev}, ${rows.length}, ${board.updatedAt}, ${JSON.stringify(files)}, ${data}
+      insert into ${version} (id, drawing_id, name, rev, count, created_at, guard, files, data)
+      select ${newVersionId()}, id, null, ${board.rev}, ${rows.length}, ${board.updatedAt}, ${guard ? 1 : 0}, ${JSON.stringify(files)}, ${data}
       from ${drawing} where ${due}`),
     checked,
   ];

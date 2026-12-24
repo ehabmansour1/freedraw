@@ -18,6 +18,7 @@ export function Footer() {
     <footer className={s.footer}>
       <nav className={s.links} aria-label={t('روابط', 'Links')}>
         <Link href="/boards">{t('لوحاتي', 'My boards')}</Link>
+        <Link href="/ai">{t('اربط مساعدك الذكي', 'Connect your AI assistant')}</Link>
         <Link href="/privacy">{t('الخصوصية', 'Privacy')}</Link>
         <a href={SOURCE}>{t('الشيفرة المصدرية على GitHub', 'Source code on GitHub')}</a>
       </nav>

@@ -61,6 +61,9 @@ export function requireRole(role: Role, needed: Role): void {
 }
 
 /** Every column but the search text, which is long and only matters to the search box. */
+/** Browsers cannot use such a name, see validate.ts. */
+export const isAiClient = (client: string) => client.startsWith('ai-');
+
 export const boardColumns = {
   id: drawing.id,
   ownerId: drawing.ownerId,
@@ -68,6 +71,7 @@ export const boardColumns = {
   settings: drawing.settings,
   rev: drawing.rev,
   purgedRev: drawing.purgedRev,
+  personRev: drawing.personRev,
   starred: drawing.starred,
   shareMode: drawing.shareMode,
   shareToken: drawing.shareToken,

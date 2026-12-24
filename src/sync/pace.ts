@@ -9,6 +9,10 @@ export interface Moment {
   now: number;
   role: Role;
   shareMode: ShareMode;
+  /** An AI app is connected to the account, and may change a private board as well. */
+  assisted: boolean;
+  /** An AI app works on the board, or may turn the slides that are shown here. */
+  helped: boolean;
   /** How many others are on the board now. */
   others: number;
   /** Our pointer moved. */
@@ -29,10 +33,11 @@ const QUIET = 8 * SECOND;
 
 /** Time until the next question, or null when nobody needs one. */
 export function nextPoll(m: Moment): number | null {
-  // Only this account can change a private board: asking when it is opened is enough.
-  if (m.shareMode === 'off') return null;
+  // Only this account can change a private board: asking when it is opened is enough, unless it has a helper.
+  if (m.shareMode === 'off' && !m.assisted) return null;
   if (m.role === 'view') return m.now - m.awake > 10 * MINUTE ? null : 15 * SECOND;
-  if (m.now - Math.max(m.heard, m.local, m.awake) > 4 * MINUTE) return null;
+  // Whoever presents with a helper may talk about one slide for long, without touching anything.
+  if (m.now - Math.max(m.heard, m.local, m.awake) > (m.helped ? 15 : 4) * MINUTE) return null;
   const shortest = LIVELY * crowd(m.others);
   const wait = m.others && m.pointing ? shortest : Math.max(shortest, (m.now - m.heard) / 4);
   return Math.min(QUIET, wait);
@@ -57,7 +62,7 @@ export interface Unsent {
 export function pushDelay({ now, shareMode, others, first }: Unsent): number {
   const slower = crowd(others);
   const [pause, longest] =
-    shareMode === 'off' ? [8 * SECOND, 20 * SECOND] : [Math.min(QUIET, 0.8 * SECOND * slower), Math.min(QUIET, 3 * SECOND * slower)];
+    shareMode === 'off' && !others ? [8 * SECOND, 20 * SECOND] : [Math.min(QUIET, 0.8 * SECOND * slower), Math.min(QUIET, 3 * SECOND * slower)];
   return Math.max(0, Math.min(pause, first + longest - now));
 }
 

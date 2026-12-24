@@ -36,11 +36,6 @@
   margin-block-start: 6px;
 }
 
-.who {
-  fill: #ffffff;
-  font: 500 14px var(--font-ui);
-}
-
 .first {
   animation: first 9s ease-in-out infinite;
 }

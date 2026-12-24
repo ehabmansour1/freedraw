@@ -1,3 +1,4 @@
+import { studio } from '../studio';
 import { dotColor, paperColor, themed } from '../theme';
 import type { Camera, Paper, Theme } from '../types';
 
@@ -75,7 +76,7 @@ function paintDots(ctx: CanvasRenderingContext2D, { theme, camera, viewport, dpr
     const r = Math.max(DOT_R * scale, 0.6 * dpr) / stretch;
     const key = `${theme} ${size} ${n} ${r}`;
     if (tile?.key !== key) {
-      const canvas = document.createElement('canvas');
+      const canvas = studio().canvas();
       canvas.width = canvas.height = size;
       const t = canvas.getContext('2d');
       if (!t) return;
@@ -93,7 +94,7 @@ function paintDots(ctx: CanvasRenderingContext2D, { theme, camera, viewport, dpr
     const pattern = ctx.createPattern(tile.canvas, 'repeat');
     if (!pattern) return;
     const origin = (cam: number) => ((DOT_AT - cam) * scale - cell / 2) % (cell * n);
-    pattern.setTransform(new DOMMatrix([stretch, 0, 0, stretch, origin(camera.x), origin(camera.y)]));
+    pattern.setTransform(studio().matrix([stretch, 0, 0, stretch, origin(camera.x), origin(camera.y)]));
     ctx.globalAlpha = alpha;
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, viewport.w * dpr, viewport.h * dpr);

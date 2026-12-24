@@ -3,7 +3,7 @@ import { takeAttempt, type Limit } from './attempts';
 import { getDb, type Db, type Statement } from './db';
 import { HttpError } from './errors';
 import {
-  KEEP_WHEN_FULL, MAX_ACCOUNT_BYTES, MAX_BOARD_BYTES, TOMBSTONE_TTL, UNUSED_IMAGE_TTL, type Leftovers,
+  DAILY_VERSIONS, HOURLY_VERSIONS, KEEP_WHEN_FULL, MAX_ACCOUNT_BYTES, MAX_BOARD_BYTES, TOMBSTONE_TTL, UNUSED_IMAGE_TTL, type Leftovers,
 } from './limits';
 import { drawing, element, file, thumb, version } from './schema';
 
@@ -59,15 +59,34 @@ export function leftoverStatements(db: Db, id: string, now: number, keep: Leftov
       .set({ purgedRev: sql`max(${drawing.purgedRev}, coalesce((select max(rev) ${old}), 0))` })
       .where(eq(drawing.id, id)),
     db.run(sql`delete from ${element} where drawing_id = ${id} and id in (select id ${old})`),
-    db.run(sql`
-      delete from ${version} where id in (
-        select id from (
-          select id, row_number() over newest as place, sum(length(data)) over newest as bytes
-          from ${version} where drawing_id = ${id} and name is null
-          window newest as (order by created_at desc, rev desc, id))
-        where place > 1 and (place > ${keep.versions} or bytes > ${keep.versionBytes}))`),
+    thinHistory(db, id, now, keep),
   ];
 }
+
+const HOUR = 3_600_000;
+
+/** So many of the versions that show what a person had before an AI app changed it outlast the rest. */
+const GUARDS = 10;
+
+/** Deletes the automatic versions that matter least, see Leftovers. */
+const thinHistory = (db: Db, id: string, now: number, keep: Leftovers): Statement =>
+  db.run(sql`
+    delete from ${version} where id in (
+      select id from (
+        select id, row_number() over worth as place, sum(size) over worth as bytes
+        from (
+          select id, created_at, rev, length(data) as size, case
+            when row_number() over (order by created_at desc, rev desc, id) = 1 then 0
+            when guard and row_number() over (partition by guard order by created_at desc, rev desc, id) <= ${GUARDS} then 1
+            when row_number() over (order by created_at desc, rev desc, id) <= ${keep.newest} then 2
+            when created_at > ${now - HOURLY_VERSIONS} and
+              row_number() over (partition by cast(created_at / ${HOUR} as integer) order by created_at, rev, id) = 1 then 3
+            when created_at > ${now - DAILY_VERSIONS} and
+              row_number() over (partition by cast(created_at / ${24 * HOUR} as integer) order by created_at, rev, id) = 1 then 3
+            else 5 - guard end as tier
+          from ${version} where drawing_id = ${id} and name is null)
+        window worth as (order by tier, created_at desc, rev desc, id))
+      where place > 1 and (place > ${keep.versions} or bytes > ${keep.versionBytes}))`);
 
 /** Pictures on the board, and those deleted so recently that an undo may bring them back. A shortened deletion names none. */
 const inUse = (id: string, now: number) => sql`

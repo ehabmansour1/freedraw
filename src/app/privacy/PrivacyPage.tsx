@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Button, Logo, SketchBox } from '@/components';
+import { Logo, SketchBox } from '@/components';
 import { formatDate, useI18n } from '@/i18n';
+import { LangButton } from '@/site/LangButton';
 import { usePageTitle } from '@/site/use-page-title';
 import s from './privacy.module.css';
 
@@ -11,7 +12,7 @@ import s from './privacy.module.css';
 const UPDATED = new Date('2026-12-24T12:00:00Z');
 
 export function PrivacyPage() {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang } = useI18n();
   usePageTitle(t('الخصوصية', 'Privacy'));
   return (
     <div className={`paper ${s.page}`}>
@@ -19,9 +20,7 @@ export function PrivacyPage() {
         <Link href="/" className={s.home}>
           <Logo size={34} />
         </Link>
-        <Button variant="ghost" lang={lang === 'ar' ? 'en' : 'ar'} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
-          {lang === 'ar' ? 'English' : 'العربية'}
-        </Button>
+        <LangButton />
       </header>
 
       <main className={s.sheet}>
@@ -79,6 +78,21 @@ export function PrivacyPage() {
             {t(
               'من يعدّلون اللوحة معك في الوقت نفسه يرون اسمك ومكان مؤشرك.',
               'People who edit the board at the same time as you see your name and your pointer.',
+            )}
+          </p>
+        </Section>
+
+        <Section title={t('إن ربطت تطبيق ذكاء اصطناعي', 'If you connect an AI app')}>
+          <p>
+            {t(
+              'لا يصل أي تطبيق إلى لوحاتك قبل أن تسمح له بنفسك. بعدها يقرأ لوحاتك أنت، ويعدّلها إن سمحت بذلك. ما يقرؤه يذهب إلى الشركة التي تشغّله وتسري عليه شروطها، فلا تربط إلا ما تثق به. لا نعطيه بريدك ولا كلمة مرورك.',
+              'No app reaches your boards before you allow it yourself. After that it can read your own boards, and change them if you allowed that. What it reads goes to the company that runs it, under the terms of that company, so only connect what you trust. We do not give it your email or your password.',
+            )}
+          </p>
+          <p>
+            {t(
+              'نحفظ اسم التطبيق وما سمحت به ومتى استُخدم آخر مرة. تفصله من صفحة الحساب فيتوقف فورًا، ومعه الروابط المؤقتة التي أخذها لتنزيل الملفات. ولا نرسل نحن لوحاتك إلى أي ذكاء اصطناعي.',
+              'We keep the name of the app, what you allowed and when it was last used. Disconnect it on the account page and it stops at once, along with the temporary links it got for downloading files. We ourselves send your boards to no AI.',
             )}
           </p>
         </Section>

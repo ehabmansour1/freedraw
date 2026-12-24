@@ -33,18 +33,23 @@ interface LegendItems {
   kinds: LineKind[];
 }
 
-/** What the board uses. An empty board gets the whole key, so a new legend is never blank. */
-export function usedOn(els: El[]): LegendItems {
-  const statuses = new Set<StatusKey>();
-  const kinds = new Set<LineKind>();
+/** The statuses that something on the board has. */
+export function statusesOn(els: El[]): Set<StatusKey> {
+  const out = new Set<StatusKey>();
   for (const el of els) {
-    if (el.type === 'line') kinds.add(el.kind);
-    else if (el.type === 'timeline') el.items.forEach((m) => statuses.add(m.status));
+    if (el.type === 'timeline') el.items.forEach((m) => out.add(m.status));
     else if (el.type === 'shape' || el.type === 'note') {
-      if (el.status) statuses.add(el.status);
-      if (el.type === 'shape' && el.badge) statuses.add(el.badge.status);
+      if (el.status) out.add(el.status);
+      if (el.type === 'shape' && el.badge) out.add(el.badge.status);
     }
   }
+  return out;
+}
+
+/** What the board uses. An empty board gets the whole key, so a new legend is never blank. */
+export function usedOn(els: El[]): LegendItems {
+  const statuses = statusesOn(els);
+  const kinds = new Set(els.flatMap((el) => (el.type === 'line' ? [el.kind] : [])));
   // An unnamed line explains nothing.
   kinds.delete('plain');
   if (statuses.size) return { statuses: STATUS_KEYS.filter((k) => statuses.has(k)), kinds: LINE_KINDS.filter((k) => kinds.has(k)) };

@@ -1,5 +1,6 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { DEFAULT_STYLE, INK } from '@/engine/theme';
+import { ImportError } from './problem';
 import type {
   Badge, Base, Bi, Binding, DocSettings, El, FileData, LineEl, Milestone, Scene, StatusKey, TableEl,
 } from '@/engine/types';
@@ -15,6 +16,8 @@ const MAX_TEXT = 20_000;
 const MAX_TITLE = 200;
 const MAX_POINTS = 2_000;
 const FAR = 1e7;
+/** Cells of all tables together. A line of text can ask for a table with 50,000 empty ones, and a file for thousands of such tables. */
+const MAX_CELLS = 500_000;
 
 type Raw = Record<string, unknown>;
 const isRaw = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -121,9 +124,13 @@ function base(raw: Raw, id: string): Base {
 
 const fontSize = (v: unknown, fallback = 22) => num(v, 1, 2_000, fallback);
 
+const MAX_COLUMNS = 100;
+const MAX_ROWS = 500;
+const cellsIn = (raw: Raw) => (raw.type === 'table' ? Math.min(MAX_COLUMNS, list(raw.cols).length) * Math.min(MAX_ROWS, list(raw.rows).length) : 0);
+
 function table(b: Base, raw: Raw): TableEl | null {
-  const cols = list(raw.cols).slice(0, 100).map(size);
-  const rows = list(raw.rows).slice(0, 500).map(size);
+  const cols = list(raw.cols).slice(0, MAX_COLUMNS).map(size);
+  const rows = list(raw.rows).slice(0, MAX_ROWS).map(size);
   if (!cols.length || !rows.length) return null;
   const cells = rows.map((_, r) => cols.map((__, c) => bi(list(list(raw.cells)[r])[c])));
   return { ...b, type: 'table', cells, cols, rows, header: flag(raw.header), font: font(raw.font), fontSize: fontSize(raw.fontSize, 16) };
@@ -238,8 +245,10 @@ function reorder(els: El[]): El[] {
 export function parseElements(v: unknown): El[] {
   const taken = new Set<string>();
   const out: El[] = [];
+  let cells = 0;
   for (const raw of list(v)) {
     if (!isRaw(raw) || raw.deleted === true) continue;
+    if ((cells += cellsIn(raw)) > MAX_CELLS) throw new ImportError('too_large');
     const id = isId(raw.id) && !taken.has(raw.id) ? raw.id : newId();
     const el = element(raw, id);
     if (!el) continue;

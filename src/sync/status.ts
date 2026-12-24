@@ -22,6 +22,8 @@ export interface NetState {
   refused: { invalid: number; limit: number };
   role: Role;
   shareMode: ShareMode;
+  /** See SyncResponse.assisted. */
+  assisted: boolean;
   peers: Peer[];
 }
 

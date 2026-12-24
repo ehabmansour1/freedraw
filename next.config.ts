@@ -21,7 +21,11 @@ const csp = (ancestors: string) =>
   ].join('; ');
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['@libsql/client', 'libsql'],
+  serverExternalPackages: ['@libsql/client', 'libsql', '@napi-rs/canvas'],
+  // Boards are drawn on the server too, see src/server/draw/studio.ts. It reads these by path.
+  outputFileTracingIncludes: Object.fromEntries(
+    ['/mcp', '/api/ticket/*'].map((route) => [route, ['./public/fonts/*.woff2', './src/server/draw/fonts/*']]),
+  ),
   async rewrites() {
     // One static page opens every board, so the service worker needs one shell.
     return [{ source: '/d/:id', destination: '/draw' }];
@@ -45,7 +49,14 @@ const nextConfig: NextConfig = {
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
         ],
       },
-      { source: '/fonts/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      {
+        source: '/fonts/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          // The view of a board inside an AI app is a page of another site, and fonts need permission for that.
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+        ],
+      },
     ];
   },
 };

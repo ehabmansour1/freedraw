@@ -3,7 +3,7 @@ import { bi } from '@/engine/theme';
 import type { Box, El, Pt } from '@/engine/types';
 import { els, getEl, newId, newSeed, selected, type Editor, type EditorState } from '../store';
 import { makeEl } from './make';
-import { frameAt, resolver } from './units';
+import { frameAt, resolver, sharedHome } from './units';
 
 /** Growing a diagram from a box: a new box next to it, already connected. */
 
@@ -58,9 +58,9 @@ export function growFrom(editor: Editor, id: string, to: Side | Pt) {
   const middle = (end: string) => ({ id: end, fx: 0.5, fy: 0.5 });
   const line = makeEl(editor, 'line', { x: from.x + from.w / 2, y: from.y + from.h / 2, w: node.x - from.x, h: node.y - from.y }, { start: middle(from.id), end: middle(node.id) });
   const [below, above] = s.topZ(2);
-  const frame = frameAt(s, node)?.id ?? null;
+  const placed = { ...node, z: above, frame: frameAt(s, node)?.id ?? null };
   s.begin();
-  s.put([{ ...line, z: below, frame: frame === from.frame ? frame : null }, { ...node, z: above, frame }]);
+  s.put([{ ...line, z: below, frame: sharedHome([from, placed], resolver(s)) }, placed]);
   s.select([node.id]);
   s.set({ editing: { id: node.id, field: 'title' } });
 }
@@ -78,7 +78,7 @@ export function connect(editor: Editor, from: string, to: string) {
   const [a, b] = [resolve(from), resolve(to)];
   if (!a || !b || a === b) return;
   const line = makeEl(editor, 'line', { x: a.x + a.w / 2, y: a.y + a.h / 2, w: b.x - a.x, h: b.y - a.y }, {
-    start: { id: from, fx: 0.5, fy: 0.5 }, end: { id: to, fx: 0.5, fy: 0.5 }, frame: a.frame === b.frame ? a.frame : null,
+    start: { id: from, fx: 0.5, fy: 0.5 }, end: { id: to, fx: 0.5, fy: 0.5 }, frame: sharedHome([a, b], resolve),
   });
   s.put([line]);
   s.select([line.id]);

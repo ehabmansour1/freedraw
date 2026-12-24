@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleUserRound, LayoutGrid, LogOut, Settings2 } from 'lucide-react';
+import { CircleUserRound, LayoutGrid, LogOut, Settings2, Sparkles } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { MenuItem } from '@/components';
 import { LinkButton } from '@/components/Button';
@@ -41,6 +41,7 @@ export function AccountMenu({ home }: { home?: boolean }) {
   const items: MenuItem[] = [
     { id: 'boards', label: t('لوحاتي', 'My boards'), icon: <LayoutGrid />, onSelect: () => router.push('/boards') },
     { id: 'account', label: t('حسابي', 'My account'), icon: <CircleUserRound />, onSelect: () => router.push('/account') },
+    { id: 'ai', label: t('ربط مساعد ذكي', 'Connect an AI assistant'), icon: <Sparkles />, onSelect: () => router.push('/ai') },
     { separator: true },
     ...preferences,
     { separator: true },

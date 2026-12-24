@@ -54,7 +54,7 @@ export function BoardProblemPage({ problem, retry, boardId, shareToken, embed }:
           title={t('سجّل دخولك لفتح اللوحة', 'Sign in to open this board')}
           text={t('هذه اللوحة ليست على هذا الجهاز. إن كانت في حسابك فستُفتح بعد الدخول مباشرة.', 'This board is not on this device. If it is in your account, it opens right after you sign in.')}
         >
-          <LinkButton href={loginPath('in', `/d/${boardId}`)} variant="primary" size="l">{t('تسجيل الدخول', 'Sign in')}</LinkButton>
+          <LinkButton href={loginPath('in', `/d/${boardId}${location.search}`)} variant="primary" size="l">{t('تسجيل الدخول', 'Sign in')}</LinkButton>
           <LinkButton href="/new" prefetch={false} size="l">{t('لوحة جديدة', 'New board')}</LinkButton>
         </MessagePage>
       );

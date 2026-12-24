@@ -8,6 +8,7 @@ import type { El } from '@/engine/types';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/lib/theme';
 import { InstallButton } from '@/pwa';
+import { Cursor } from './Cursor';
 import { Drawn } from './Drawn';
 import { mirrorSketch, sharingSketches } from './drawings';
 import { sceneOfPage } from './ink';
@@ -69,19 +70,6 @@ function Way({ els, title, text, over, action }: WayProps) {
       <p>{text}</p>
       {action}
     </li>
-  );
-}
-
-function Cursor({ name, color, className }: { name: string; color: string; className: string }) {
-  const width = 22 + name.length * 9;
-  return (
-    <g className={className}>
-      <path d="M0 0 L5.4 17.5 L9 10.2 L16.6 7.6 Z" fill={color} stroke="var(--paper)" strokeWidth="1.6" strokeLinejoin="round" />
-      <rect x="13" y="15" width={width} height="23" rx="6" fill={color} />
-      <text x={13 + width / 2} y="31.5" textAnchor="middle" className={s.who}>
-        {name}
-      </text>
-    </g>
   );
 }
 

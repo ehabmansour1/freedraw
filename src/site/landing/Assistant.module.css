@@ -1,0 +1,38 @@
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sentence {
+  min-block-size: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--field);
+  /* The corner where the one who speaks is. */
+  border-radius: 14px;
+  border-end-start-radius: 3px;
+  background: var(--island);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.sentence:hover {
+  border-color: var(--accent);
+}
+
+.sentence[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--active);
+  color: var(--active-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pointer {
+    transition: transform 0.7s cubic-bezier(0.45, 0, 0.2, 1);
+  }
+}

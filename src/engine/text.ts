@@ -260,11 +260,10 @@ function wrap(paragraph: string, max: number, measure: (s: string) => number): s
     let word = token;
     let w = measure(word);
     if (line && used + gap + w > max) push();
-    while (w > max) {
-      const head = fitting(word, max, measure);
-      if (head === word) break;
-      out.push(head);
-      word = word.slice(head.length);
+    if (w > max) {
+      const pieces = cut(word, max, measure);
+      word = pieces.pop()!;
+      out.push(...pieces);
       w = measure(word);
     }
     // Spaces typed at the start of a paragraph stay, those at a line break do not.
@@ -277,17 +276,36 @@ function wrap(paragraph: string, max: number, measure: (s: string) => number): s
   return out;
 }
 
-/** The longest start of a word that fits, never cutting a letter from its marks. */
-function fitting(word: string, max: number, measure: (s: string) => number): string {
-  const parts = graphemes(word);
-  let lo = 1;
-  let hi = parts.length;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (measure(parts.slice(0, mid).join('')) <= max) lo = mid;
-    else hi = mid - 1;
+/**
+ * A word that is too wide, in pieces as long as the line allows and never
+ * between a letter and its marks. The end of each line is looked for near the
+ * length of the one before: measuring all that is left for every line would
+ * take minutes for a word of thousands of letters.
+ */
+function cut(word: string, max: number, measure: (s: string) => number): string[] {
+  const letters = graphemes(word);
+  const out: string[] = [];
+  let guess = 8;
+  for (let from = 0; from < letters.length; ) {
+    const piece = (length: number) => letters.slice(from, from + length).join('');
+    const left = letters.length - from;
+    let fits = 1;
+    let over = left + 1;
+    for (let length = Math.min(guess, left); length > fits; length = Math.min(length * 2, left)) {
+      if (measure(piece(length)) > max) over = length;
+      if (over === length) break;
+      fits = length;
+    }
+    while (over - fits > 1) {
+      const middle = (fits + over) >> 1;
+      if (measure(piece(middle)) <= max) fits = middle;
+      else over = middle;
+    }
+    out.push(piece(fits));
+    from += fits;
+    guess = Math.max(2, fits);
   }
-  return parts.slice(0, lo).join('');
+  return out;
 }
 
 /* ----------------------------------------------------------------- loading */

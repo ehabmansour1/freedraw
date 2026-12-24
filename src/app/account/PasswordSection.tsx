@@ -13,7 +13,8 @@ import { useLoaded } from '@/site/use-loaded';
 import { Section } from './Section';
 import s from './account.module.css';
 
-export function PasswordSection() {
+/** `onEndedOthers`: other devices and apps were signed out as well. */
+export function PasswordSection({ onEndedOthers }: { onEndedOthers: () => void }) {
   const { t } = useI18n();
   const { answer } = useLoaded(() => ask((options) => authClient.listAccounts({}, options)));
   const [open, setOpen] = useState(false);
@@ -33,7 +34,7 @@ export function PasswordSection() {
           <LinkButton href={loginPath('recover')}>{t('اختيار كلمة مرور بالرمز', 'Choose a password with the code')}</LinkButton>
         </>
       ) : open ? (
-        <ChangeForm onClose={() => setOpen(false)} />
+        <ChangeForm onClose={() => setOpen(false)} onEndedOthers={onEndedOthers} />
       ) : (
         <Button onClick={() => setOpen(true)}>{t('تغيير كلمة المرور', 'Change the password')}</Button>
       )}
@@ -41,7 +42,7 @@ export function PasswordSection() {
   );
 }
 
-function ChangeForm({ onClose }: { onClose: () => void }) {
+function ChangeForm({ onClose, onEndedOthers }: { onClose: () => void; onEndedOthers: () => void }) {
   const { t, lang } = useI18n();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -65,6 +66,7 @@ function ChangeForm({ onClose }: { onClose: () => void }) {
     setFailure(failure);
     if (failure) return currentRef.current?.focus();
     toast(t('تغيّرت كلمة المرور', 'Password changed'), { tone: 'ok' });
+    if (everywhere) onEndedOthers();
     onClose();
   };
 
@@ -95,7 +97,12 @@ function ChangeForm({ onClose }: { onClose: () => void }) {
           setProblem(null);
         }}
       />
-      <Switch label={t('تسجيل الخروج من بقية أجهزتي', 'Sign out on my other devices')} checked={everywhere} onChange={setEverywhere} />
+      <Switch
+        label={t('تسجيل الخروج من بقية أجهزتي', 'Sign out on my other devices')}
+        hint={t('يفصل المساعدات الذكية أيضًا.', 'This also disconnects AI assistants.')}
+        checked={everywhere}
+        onChange={setEverywhere}
+      />
       <div className={s.row}>
         <Button type="submit" variant="primary" busy={busy}>
           {t('حفظ كلمة المرور', 'Save the password')}

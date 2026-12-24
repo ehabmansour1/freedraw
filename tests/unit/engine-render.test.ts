@@ -144,6 +144,15 @@ describe('layoutText', () => {
     for (const l of lines) expect(l).not.toMatch(/^[\u064B-\u0652]/);
   });
 
+  it('is quick with a word that never ends', () => {
+    const word = 'x'.repeat(20_000);
+    const start = performance.now();
+    const lines = wrap(word, 100);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(lines.join('')).toBe(word);
+    expect(lines.slice(0, -1).every((l) => l.length === 10)).toBe(true);
+  });
+
   it('never loses a letter when even one does not fit', () => {
     expect(wrap('abc', 1).join('')).toBe('abc');
   });

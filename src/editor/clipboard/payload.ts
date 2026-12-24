@@ -33,7 +33,7 @@ const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};
 
 /** The selection as a small board of its own, in the space it is seen in, or null when nothing is selected. */
 function selectionScene(s: EditorState): Scene | null {
-  const wanted = new Set([...s.selection, ...movingSet(s, s.selection)]);
+  const wanted = new Set([...s.selection, ...movingSet(s, s.selection, { locked: true })]);
   const elements = els(s).filter((el) => wanted.has(el.id));
   if (!elements.length) return null;
   const files = Object.fromEntries(elements.flatMap((el) => (el.type === 'image' && s.files[el.fileId] ? [[el.fileId, s.files[el.fileId]]] : [])));

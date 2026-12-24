@@ -2,7 +2,7 @@
  * What travels between the browser and the server. Both sides import this file,
  * so it holds types only.
  */
-import type { Peer } from '@/editor/store';
+import type { Cue, Peer } from '@/editor/store';
 import type { DocSettings, El, Pt } from '@/engine/types';
 
 export type { Peer };
@@ -47,7 +47,7 @@ export interface ShareRequest {
   rotate?: boolean;
 }
 
-export interface Presence {
+export interface Presence extends Cue {
   name: string;
   color: string;
   /** Base-space cursor. */
@@ -124,6 +124,8 @@ export interface SyncResponse {
   settings: DocSettings;
   role: Role;
   shareMode: ShareMode;
+  /** An AI app is connected to the account of the owner, who alone is told: then a private board can change by itself. */
+  assisted?: true;
   /** Others on the board in the last 20 seconds. Always empty for viewers. */
   peers: Peer[];
 }
@@ -158,6 +160,25 @@ export interface PublicConfig {
   reset: boolean;
 }
 
+/** Who an AI app says it is, and what is known about where it runs. */
+export interface AppInfo {
+  /** Its own words: anything may stand here. */
+  name: string;
+  /** The site behind it, null when none is known. */
+  site: string | null;
+  /** It runs on the device of the person, where any program can use any name. */
+  local: boolean;
+}
+
+/** An AI app that may work on the boards of an account. */
+export interface Connection extends AppInfo {
+  id: string;
+  canEdit: boolean;
+  createdAt: number;
+  /** null: not since it was connected. */
+  usedAt: number | null;
+}
+
 /**
  * Body of every failed request: `{ error }`.
  *
@@ -179,6 +200,7 @@ export type ApiErrorCode =
   | 'not_found'
   | 'conflict'
   | 'not_trashed'
+  | 'trashed'
   | 'too_large'
   | 'limit'
   | 'unsupported'

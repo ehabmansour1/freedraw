@@ -1,0 +1,47 @@
+<!--
+  Ten questions for an AI that has nothing but the tools of /mcp. They show whether the names, descriptions and
+  answers of the tools are enough to find one's way. Nothing on the boards has to be changed.
+  The account needs one English board from each template: freedraw_create_board {"template": …, "language": "en"}.
+-->
+<evaluation>
+  <qa_pair>
+    <question>A home bakery described its whole business on one board. How many of the nine parts of that board hold exactly one sticky note?</question>
+    <answer>4</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>On the board about how a book gets to its readers, one step hands work back to an earlier step with an arrow that means "submit again". What does the badge on that step say in English?</question>
+    <answer>next Thursday</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Somebody offers me a new project. I have no time, and nothing else can wait. What does my decision tree tell me to do?</question>
+    <answer>Decline now</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the plan for the digital library, which piece of work is held up because it waits for somebody else?</question>
+    <answer>Agreements with publishers</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the public library, who does the head of the department that looks after the quiet hall report to?</question>
+    <answer>Library director</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the team retrospective every vote is a small dot on a note. How many votes were given altogether?</question>
+    <answer>24</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>One afternoon of my weekly plan is still free. At what time does the thing planned for the evening of that same day begin?</question>
+    <answer>18:00</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Of the tasks that were handed out in the monthly team meeting, who owns the one that is due last?</question>
+    <answer>Director</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many cards of the school book fair are not in the last column yet?</question>
+    <answer>7</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Two main branches of the school garden mind map have fewer ideas than the others. Which ones? Answer with their English names in alphabetical order, separated by a comma and a space.</question>
+    <answer>Learning, Tools</answer>
+  </qa_pair>
+</evaluation>

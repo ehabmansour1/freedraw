@@ -8,6 +8,7 @@ import { LinkButton, Spinner, toast } from '@/components';
 import { useI18n } from '@/i18n';
 import { signIn, useSession } from '@/lib/auth-client';
 import { ask } from '@/site/ask';
+import { LangButton } from '@/site/LangButton';
 import { HOME, nextPath, type LoginMode } from '@/site/next-path';
 import { RecoveryCode } from '@/site/RecoveryCode';
 import { LoginFrame } from './LoginFrame';
@@ -20,7 +21,7 @@ import s from './login.module.css';
 const MODES: readonly string[] = ['up', 'recover', 'reset'] satisfies LoginMode[];
 
 /** Pages that make no sense without an account. */
-const NEEDS_ACCOUNT = /^\/account(?:[/?#]|$)/;
+const NEEDS_ACCOUNT = /^\/(?:account|connect)(?:[/?#]|$)/;
 /** A board that somebody signs in from wants to go along, which its own page sees to by coming here. */
 const BOARD = /^\/d\/([A-Za-z0-9_-]{1,40})(?:[/?#]|$)/;
 
@@ -83,6 +84,7 @@ export function LoginPage() {
         aside={mode === 'in' || mode === 'up' ? <WaitingBoards mode={mode} meant={meant} /> : undefined}
         below={
           <div className={s.below}>
+            <LangButton />
             <LinkButton href={guestPath} variant="ghost">
               {t('تابع بدون حساب', 'Continue without an account')}
             </LinkButton>

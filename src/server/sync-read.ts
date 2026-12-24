@@ -1,6 +1,7 @@
 import { and, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import type { Copy } from '@/sync/types';
 import { boardColumns } from './access';
+import { connectedTo } from './connections';
 import type { Db } from './db';
 import { MAX_ACCOUNT_BYTES, MAX_BOARD_BYTES, MAX_PEERS, PAGE_BYTES, PRESENCE_TTL, SNAPSHOT_EVERY } from './limits';
 import { attempt, drawing, element, presence, receipt } from './schema';
@@ -13,7 +14,8 @@ const boardId = (which: SQL | undefined) => sql`(select ${drawing.id} from ${dra
 /** Ids travel as one JSON value, because a statement only takes so many parameters. */
 export const idList = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
 
-export const boardOf = (db: Db, which: SQL | undefined) => db.select(boardColumns).from(drawing).where(which);
+export const boardOf = (db: Db, which: SQL | undefined) =>
+  db.select({ ...boardColumns, assisted: connectedTo(sql`${drawing.ownerId}`) }).from(drawing).where(which);
 
 /** Bytes left on the board and in the account of its owner, below zero when there are too many already. */
 export const spareOf = (db: Db, which: SQL | undefined) =>
