@@ -22,8 +22,8 @@ export async function ifFree<T>(key: string, work: () => Promise<T>): Promise<T 
   return manager.request(name(key), { ifAvailable: true }, async (lock) => (lock ? work() : null)) as Promise<T | null>;
 }
 
-/** Runs `work` when nobody else is at it. */
-export async function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
+/** Runs `work` when nobody else is at it. The signal ends the wait, but not the work. */
+export async function inTurn<T>(key: string, work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const manager = locks();
-  return manager ? (manager.request(name(key), work) as Promise<T>) : work();
+  return manager ? (manager.request(name(key), { signal }, work) as Promise<T>) : work();
 }

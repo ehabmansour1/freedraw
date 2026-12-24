@@ -21,7 +21,7 @@ export function StartHere() {
       <p>{t('اختر أداة وابدأ، أو انطلق من شيء جاهز.', 'Pick a tool and begin, or start from something ready.')}</p>
       <div className={s.ways}>
         <Button icon={<CommandIcon id="templates" />} onClick={templates.run}>{t('اختيار قالب', 'Choose a template')}</Button>
-        <Button icon={<CommandIcon id="diagram" />} onClick={diagram.run}>{t('تحويل نص إلى مخطط', 'Turn text into a diagram')}</Button>
+        <Button icon={<CommandIcon id="diagram" />} onClick={diagram.run}>{t('مخطط من نص', 'Diagram from text')}</Button>
       </div>
     </div>
   );

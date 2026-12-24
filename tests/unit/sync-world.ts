@@ -125,8 +125,12 @@ export class Device {
     this.tabs.push({ editor, held, tab: new Tab(editor, this.vault, (id) => held.has(id)), news: [] });
   }
 
-  /** The page is reloaded: what was in memory only is gone, an answer on its way finds nobody. */
-  async reload() {
+  /**
+   * The page is reloaded: what was in memory only is gone, an answer on its way
+   * finds nobody. `farewell`: the browser let it send what was prepared.
+   */
+  async reload(farewell = false) {
+    if (farewell) this.link.farewell();
     for (const { tab } of this.tabs) await tab.commit();
     this.tabs.length = 0;
     this.round = null;

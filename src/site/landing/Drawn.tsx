@@ -1,21 +1,11 @@
 'use client';
 
-import { memo, useId, useSyncExternalStore, type RefCallback } from 'react';
+import { memo, useId, type RefCallback } from 'react';
 import { OpNodes } from '@/components/OpNodes';
+import { useDrawingFonts } from '@/components/use-drawing-fonts';
 import { drawAngle, opsFor, type RenderCtx } from '@/engine/render';
-import { fontsVersion, loadFonts } from '@/engine/text';
 import type { El, Lang, Theme } from '@/engine/types';
 import { useTheme } from '@/lib/theme';
-
-const subscribe = (changed: () => void) => {
-  let live = true;
-  void loadFonts().then(() => live && changed());
-  return () => {
-    live = false;
-  };
-};
-/** -1 until text can be measured, which is never the case on the server. */
-const useFontsReady = () => useSyncExternalStore(subscribe, fontsVersion, () => -1) >= 0;
 
 export interface DrawnProps {
   /** View space, bottom to top. */
@@ -32,8 +22,8 @@ export interface DrawnProps {
 /** Elements inside an <svg> of the caller. Unlike Sketch it leaves the view box alone, so nothing jumps while drawing. */
 export function Drawn({ els, lang, animate, step = 130, groupRef }: DrawnProps) {
   const { theme } = useTheme();
-  const ready = useFontsReady();
-  if (!ready) return null;
+  const fonts = useDrawingFonts(els);
+  if (fonts < 0) return null;
   const byId = new Map(els.map((e) => [e.id, e]));
   const ctx: RenderCtx = { lang, theme, statusNames: {}, resolve: (id) => byId.get(id), all: () => els };
   return els.map((el, i) => {

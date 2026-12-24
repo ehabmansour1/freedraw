@@ -11,8 +11,6 @@ import type {
  * stricter rules of the server (src/server/validate.ts).
  */
 
-const MAX_ELEMENTS = 5_000;
-const MAX_IMAGES = 200;
 const MAX_TEXT = 20_000;
 const MAX_TITLE = 200;
 const MAX_POINTS = 2_000;
@@ -52,7 +50,10 @@ const shapeKind = oneOf(
 
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const FILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
+/** Names that every object has, such as "constructor". Looked up as an id they would find something that is no element. */
+const isTaken = (s: string) => s in {};
+const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v) && !isTaken(v);
+const isFileId = (v: unknown): v is string => typeof v === 'string' && FILE_ID.test(v) && !isTaken(v);
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const newSeed = () => (Math.random() * 2 ** 31) | 0;
 
@@ -174,7 +175,7 @@ function element(raw: Raw, id: string): El | null {
     case 'frame':
       return { ...b, type: 'frame', title: bi(raw.title) };
     case 'image':
-      return typeof raw.fileId === 'string' && FILE_ID.test(raw.fileId) ? { ...b, type: 'image', fileId: raw.fileId, alt: bi(raw.alt) } : null;
+      return isFileId(raw.fileId) ? { ...b, type: 'image', fileId: raw.fileId, alt: bi(raw.alt) } : null;
     case 'legend':
       return { ...b, type: 'legend' };
     case 'timeline':
@@ -230,17 +231,18 @@ function reorder(els: El[]): El[] {
   return els.map((el, i) => ({ ...el, z: keys[i] }));
 }
 
-/** Checks a list of elements and everything they refer to. */
+/**
+ * Checks a list of elements and everything they refer to. However many there
+ * are: a device holds more than an account does, and what comes last is the newest.
+ */
 export function parseElements(v: unknown): El[] {
   const taken = new Set<string>();
   const out: El[] = [];
-  let images = 0;
   for (const raw of list(v)) {
-    if (out.length >= MAX_ELEMENTS) break;
     if (!isRaw(raw) || raw.deleted === true) continue;
     const id = isId(raw.id) && !taken.has(raw.id) ? raw.id : newId();
     const el = element(raw, id);
-    if (!el || (el.type === 'image' && ++images > MAX_IMAGES)) continue;
+    if (!el) continue;
     taken.add(id);
     out.push(el);
   }

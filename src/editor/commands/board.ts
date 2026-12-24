@@ -20,7 +20,11 @@ async function saveNow(editor: Editor, env: EditorEnv) {
   }
   const { save } = editor.getState();
   if (save === 'error' || save === 'offline') {
-    toast(say(env, 'محفوظ على هذا الجهاز، ولم يصل إلى حسابك بعد', 'Saved on this device, but not in your account yet'));
+    toast(
+      env.shareToken
+        ? say(env, 'محفوظ على هذا الجهاز، ولم يصل إلى هذه اللوحة المشتركة بعد', 'Saved on this device, but not in this shared board yet')
+        : say(env, 'محفوظ على هذا الجهاز، ولم يصل إلى حسابك بعد', 'Saved on this device, but not in your account yet'),
+    );
   } else toast(say(env, 'كل شيء محفوظ', 'Everything is saved'), { tone: 'ok', ms: 2000 });
 }
 
@@ -84,6 +88,6 @@ export const PRESENT_COMMANDS: Command[] = [
     id: 'present', group: 'present', viewer: true, title: { ar: 'عرض تقديمي', en: 'Present' }, keywords: 'شرائح ملء الشاشة slides fullscreen',
     shortcuts: [{ code: 'KeyP', shift: true }], run: (editor) => editor.getState().set({ mode: 'present', selection: [], editing: null }),
   },
-  { id: 'outline', group: 'present', viewer: true, title: { ar: 'الشرائح والإطارات…', en: 'Slides and frames…' }, keywords: 'محتويات فهرس outline contents', run: opensPanel('outline') },
+  { id: 'outline', group: 'present', viewer: true, title: { ar: 'محتوى اللوحة…', en: 'Board contents…' }, keywords: 'شرائح إطارات محتويات فهرس slides frames outline', run: opensPanel('outline') },
   { id: 'replay', group: 'present', viewer: true, title: { ar: 'إعادة الرسم خطوة بخطوة…', en: 'Replay the drawing…' }, keywords: 'فيديو تسجيل video record', run: opensPanel('replay') },
 ];

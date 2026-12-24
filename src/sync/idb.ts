@@ -189,6 +189,14 @@ export class DeviceVault implements Vault {
   uploaded(id: string): Promise<void> {
     return guarded((db) => db.delete('uploads', [this.key, id]));
   }
+
+  resendFiles(): Promise<void> {
+    return guarded(async (db) => {
+      const tx = db.transaction(['files', 'uploads'], 'readwrite');
+      const keys = await tx.objectStore('files').getAllKeys(rowsOf(this.key));
+      await Promise.all([...keys.map((key) => tx.objectStore('uploads').put(Date.now(), key)), tx.done]);
+    });
+  }
 }
 
 /* ------------------------------------------------------------ whole boards */

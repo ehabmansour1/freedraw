@@ -1,16 +1,20 @@
 import { center } from '@/engine/geometry';
-import type { Box, El, ElType } from '@/engine/types';
+import type { Box, El, ElType, TextEl } from '@/engine/types';
 import {
   copy, cut, duplicate, goTo, makeEl, nudge, paste, quickConnect, selectAll,
 } from '../actions';
+import { fitted } from '../actions/sizing';
 import { selected, type Editor, type EditingTarget, type TextField } from '../store';
 import { useShell } from '../ui/shell/state';
+import { touchedText } from './touched';
 import type { Command, Shortcut } from './types';
 import { neighbour, type Heading } from './walk';
 
 /** Changing what is on the board. */
 
 export const some = (editor: Editor) => editor.getState().selection.length > 0;
+/** Locked elements stay where they are, so these need one that is free. */
+const someFree = (editor: Editor) => selected(editor.getState()).some((el) => !el.locked);
 export const single = (editor: Editor): El | null => {
   const list = selected(editor.getState());
   return list.length === 1 ? list[0] : null;
@@ -27,6 +31,12 @@ export function mainText(el: El): EditingTarget | null {
 }
 
 const canType = (el: El | null) => !!el && !el.locked && !!mainText(el);
+
+const texts = (editor: Editor) => selected(editor.getState()).filter((el): el is TextEl => el.type === 'text' && !el.locked);
+const allUnderlined = (editor: Editor) => {
+  const list = texts(editor);
+  return list.length > 0 && list.every((el) => el.underline);
+};
 
 /** What Enter places in the middle of the screen when a drawing tool is active, for people without a pointer. */
 const DEFAULT_SIZE: Partial<Record<string, [w: number, h: number]>> = {
@@ -86,7 +96,7 @@ export const EDIT_COMMANDS: Command[] = [
     enabled: (editor) => editor.getState().canRedo,
     run: (editor) => editor.getState().redo(),
   },
-  { id: 'cut', group: 'edit', title: { ar: 'قص', en: 'Cut' }, shortcuts: [{ code: 'KeyX', mod: true }], enabled: some, run: (editor) => cut(editor) },
+  { id: 'cut', group: 'edit', title: { ar: 'قص', en: 'Cut' }, shortcuts: [{ code: 'KeyX', mod: true }], enabled: someFree, run: (editor) => cut(editor) },
   {
     id: 'copy', group: 'edit', title: { ar: 'نسخ', en: 'Copy' }, viewer: true,
     shortcuts: [{ code: 'KeyC', mod: true }], enabled: some, run: (editor) => copy(editor),
@@ -99,7 +109,7 @@ export const EDIT_COMMANDS: Command[] = [
   {
     id: 'delete', group: 'edit', title: { ar: 'حذف', en: 'Delete' }, keywords: 'مسح إزالة remove',
     shortcuts: [{ code: 'Delete' }, { code: 'Backspace' }],
-    enabled: (editor) => selected(editor.getState()).some((el) => !el.locked),
+    enabled: someFree,
     run(editor) {
       const s = editor.getState();
       s.remove(selected(s).filter((el) => !el.locked).map((el) => el.id));
@@ -119,8 +129,18 @@ export const EDIT_COMMANDS: Command[] = [
     enabled: (editor) => canType(single(editor)) || !!DEFAULT_SIZE[editor.getState().tool],
     run(editor) {
       const el = single(editor);
-      if (el) editor.getState().set({ editing: mainText(el) });
+      if (el) editor.getState().set({ editing: touchedText(el) ?? mainText(el) });
       else placeInMiddle(editor);
+    },
+  },
+  {
+    id: 'underline', group: 'edit', title: { ar: 'خط تحت النص', en: 'Underline' }, keywords: 'تسطير عنوان heading',
+    shortcuts: [{ code: 'KeyU', mod: true }], enabled: (editor) => texts(editor).length > 0, checked: allUnderlined,
+    run(editor) {
+      const underline = !allUnderlined(editor);
+      const s = editor.getState();
+      // The line needs room under the letters, which also get heavier.
+      s.put(texts(editor).filter((el) => el.underline !== underline).map((el) => fitted({ ...el, underline }, s.viewLang)));
     },
   },
   {

@@ -147,6 +147,22 @@ describe('tables', () => {
     expect(text(mergeEl(base, shorter, cell(base, 0, 0, 'أأ', 2)))).toEqual([['أأ', 'ب'], ['ه', 'و']]);
   });
 
+  it('follows the rows when one was deleted and another one added', () => {
+    const shifted = edited(grid(['ج', 'د'], ['ه', 'و'], ['', '']), {});
+    const typed = cell(base, 2, 1, 'وو', 2);
+    for (const merged of [mergeEl(base, shifted, typed), mergeEl(base, typed, shifted)]) {
+      expect(text(merged)).toEqual([['ج', 'د'], ['ه', 'وو'], ['', '']]);
+      fits(merged);
+    }
+  });
+
+  it('does not take a typed answer that others have, too, for a row that moved', () => {
+    const answers = grid(['نعم'], ['لا'], ['نعم']);
+    for (const [here, there] of [[cell(answers, 1, 0, 'نعم'), cell(answers, 2, 0, 'ربما', 2)], [cell(answers, 2, 0, 'ربما'), cell(answers, 1, 0, 'نعم', 2)]]) {
+      expect(text(mergeEl(answers, here, there))).toEqual([['نعم'], ['نعم'], ['ربما']]);
+    }
+  });
+
   it('never ends up without rows', () => {
     const two = grid(['أ', 'ب'], ['ج', 'د']);
     const merged = mergeEl(two, edited(grid(['أ', 'ب']), {}), edited(grid(['ج', 'د']), {}, 2));

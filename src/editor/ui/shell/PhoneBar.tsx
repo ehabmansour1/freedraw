@@ -36,6 +36,7 @@ export function PhoneBar() {
         <Island className={s.undo}>
           <CommandButton id="undo" side="top" />
           <CommandButton id="redo" side="top" />
+          <CommandButton id="fit-all" side="top" />
         </Island>
         <Options />
         {values && <StyleChip />}

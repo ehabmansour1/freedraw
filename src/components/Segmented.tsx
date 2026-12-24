@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from './cx';
 import { stepOf } from './roving';
 import { Tooltip } from './Tooltip';
@@ -21,6 +21,13 @@ export interface SegmentedProps<V extends string> {
 /** One choice out of a few, all visible. */
 export function Segmented<V extends string>({ label, value, onChange, options, compact, showLabel, disabled }: SegmentedProps<V>) {
   const id = useId();
+  const group = useRef<HTMLDivElement>(null);
+
+  // A dialog that opens gives the focus to its first radio, chosen or not, and a choice can also
+  // change by itself. Two marked answers side by side would leave open which one counts.
+  useEffect(() => {
+    if (group.current?.contains(document.activeElement)) group.current.querySelector<HTMLInputElement>(':checked')?.focus({ preventScroll: true });
+  }, [value]);
 
   // Browsers disagree on what the left arrow means in a right-to-left radio group.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -38,7 +45,7 @@ export function Segmented<V extends string>({ label, value, onChange, options, c
       <span id={id} className={showLabel ? s.label : 'sr-only'}>
         {label}
       </span>
-      <div role="radiogroup" aria-labelledby={id} className={s.group} onKeyDown={onKeyDown}>
+      <div ref={group} role="radiogroup" aria-labelledby={id} className={s.group} onKeyDown={onKeyDown}>
         {options.map((o) => {
           const choice = (
             <label key={o.value} className={cx(s.option, compact && s.compact)}>

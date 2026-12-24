@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { clearTries, EVERYWHERE, RECOVER_ACCOUNT, SIGN_IN, tryAccount } from '@/server/attempts';
 import { getDb } from '@/server/db';
 import { databaseConfig, trustedOrigins } from '@/server/env';
 import { displayName, nameFromEmail } from '@/server/names';
@@ -69,12 +70,68 @@ describe('accounts', () => {
     expect((await visitor.call('POST', `/api/drawings/${id}/share`, { mode: 'edit' })).status).toBe(200);
   });
 
+  it('does not let a revoked session rename, trash or delete a board', async () => {
+    const visitor = await signUp('سارة');
+    const id = await visitor.board();
+    await visitor.call('PATCH', `/api/drawings/${id}`, { trashed: true });
+    const lost = new Visitor();
+    await lost.call('POST', '/api/auth/sign-in/email', { email: visitor.email, password: PASSWORD });
+    await visitor.call('POST', '/api/auth/revoke-other-sessions', {});
+    const path = `/api/drawings/${id}`;
+    for (const [method, body] of [['PATCH', { title: 'x' }], ['PATCH', { trashed: false }], ['DELETE', undefined]] as const) {
+      expect((await lost.call(method, path, body)).status).toBe(401);
+    }
+    expect((await visitor.call('GET', path)).data).toMatchObject({ item: { title: 'لوحة' } });
+    expect((await visitor.call('DELETE', path)).status).toBe(200);
+  });
+
   it('keeps the session for 60 days', async () => {
     const { email } = await signUp('مها');
     const db = await getDb();
     const [row] = await db.select().from(session).innerJoin(user, eq(user.id, session.userId)).where(eq(user.email, email));
     const days = (row.session.expiresAt.getTime() - row.session.createdAt.getTime()) / 86_400_000;
     expect(days).toBeCloseTo(60, 2);
+  });
+});
+
+describe('guessing', () => {
+  const from = (address: string) => ({ 'x-forwarded-for': address });
+  const signIn = (email: string, password: string, address: string) =>
+    new Visitor().call<{ code?: string }>('POST', '/api/auth/sign-in/email', { email, password }, from(address));
+  const recover = (email: string, code: string, address: string) =>
+    new Visitor().call<{ code?: string }>('POST', '/api/recovery/use', { email, code, password: 'a-new-password' }, from(address));
+
+  it('locks out the stranger who guesses, not the owner of the account', async () => {
+    const owner = await signUp('شهد');
+    const { code } = (await owner.call<{ code: string }>('POST', '/api/recovery', {})).data;
+    for (let i = 0; i < SIGN_IN.max; i++) expect((await signIn(owner.email, 'wrong-guess', '203.0.113.5')).status).toBe(401);
+    // Refused tries are not counted for everybody else.
+    for (let i = 0; i < 5; i++) expect((await signIn(owner.email, 'wrong-guess', '203.0.113.5')).status).toBe(429);
+    expect((await signIn(` ${owner.email.toUpperCase()}`, PASSWORD, '203.0.113.5')).status).not.toBe(200);
+    expect((await signIn(owner.email, PASSWORD, '198.51.100.7')).status).toBe(200);
+
+    for (let i = 0; i < RECOVER_ACCOUNT.max; i++) expect((await recover(owner.email, 'WRONG', '203.0.113.5')).status).toBe(400);
+    expect((await recover(`  ${owner.email} `, 'WRONG', '203.0.113.5')).status).toBe(429);
+    expect((await recover(owner.email, code, '198.51.100.7')).status).toBe(200);
+  });
+
+  it('is stopped for one account from all addresses together, until the right person comes in', async () => {
+    // One address alone cannot use up what all of them have together.
+    const calm = `${uniqueId()}@example.com`;
+    for (let i = 0; i < EVERYWHERE + 10; i++) await tryAccount(SIGN_IN, calm, '203.0.113.5');
+    expect(await tryAccount(SIGN_IN, calm, '198.51.100.7')).toBe(0);
+
+    const email = `${uniqueId()}@example.com`;
+    const addresses = Array.from({ length: EVERYWHERE / SIGN_IN.max }, (_, i) => `192.0.2.${i}`);
+    for (const address of addresses) {
+      for (let i = 0; i < SIGN_IN.max; i++) expect(await tryAccount(SIGN_IN, email, address)).toBe(0);
+    }
+    expect(await tryAccount(SIGN_IN, email, '198.51.100.7')).toBeGreaterThan(800);
+    expect(await tryAccount(SIGN_IN, `${uniqueId()}@example.com`, '198.51.100.7')).toBe(0);
+    await clearTries(SIGN_IN, email, '198.51.100.7');
+    expect(await tryAccount(SIGN_IN, email, '198.51.100.7')).toBe(0);
+    // Whoever guessed from the other addresses still has to wait.
+    expect(await tryAccount(SIGN_IN, email, addresses[0])).toBeGreaterThan(800);
   });
 });
 
@@ -221,6 +278,11 @@ describe('production', () => {
 it('never shows an address as a name', () => {
   expect(nameFromEmail('omar_khaled+x@example.com')).toBe('omar khaled');
   expect(nameFromEmail('+@example.com')).toBe('ضيف');
+  // Phone numbers and dates of birth, however they are written.
+  for (const local of ['0551234567', '966-55-123-4567', 'huda.0551234567', 'sara_1999.12.05']) {
+    expect(nameFromEmail(`${local}@example.com`)).toBe('ضيف');
+  }
+  expect(nameFromEmail('huda.salem.1999@example.com')).toBe('huda salem 1999');
   expect(displayName('omar.khaled@example.com')).toBe('omar khaled');
   expect(displayName('عمر')).toBe('عمر');
 });

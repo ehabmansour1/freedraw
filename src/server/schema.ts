@@ -127,6 +127,8 @@ export const drawing = sqliteTable(
     shareMode: text('share_mode').$type<ShareMode>().notNull().default('off'),
     shareToken: text('share_token').unique(),
     count: integer('count').notNull().default(0),
+    /** What the elements, pictures, thumbnail and versions take, see storage.ts. */
+    bytes: integer('bytes').notNull().default(0),
     thumbRev: integer('thumb_rev').notNull().default(0),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
@@ -137,7 +139,11 @@ export const drawing = sqliteTable(
     titleKey: text('title_key').notNull(),
     search: text('search').notNull().default(''),
   },
-  (t) => [index('drawing_owner').on(t.ownerId, t.updatedAt)],
+  (t) => [
+    index('drawing_owner').on(t.ownerId, t.updatedAt),
+    // Adds up an account without reading its boards, whose search text is long.
+    index('drawing_bytes').on(t.ownerId, t.bytes),
+  ],
 );
 
 const board = () => text('drawing_id').notNull().references(() => drawing.id, { onDelete: 'cascade' });

@@ -3,7 +3,7 @@ import type { Command, Shortcut } from './commands/types';
 import { COMMANDS, runnable } from './commands';
 import { matches, readKey, type Pressed } from './commands/shortcuts';
 import type { EditorEnv } from './env';
-import { usePanels } from './panels';
+import { isComing, usePanels } from './panels';
 import type { Editor } from './store';
 
 /**
@@ -58,14 +58,16 @@ export function listenForKeys(editor: Editor, env: () => EditorEnv, o: { embed?:
     const command = pressed && commandFor(pressed);
     if (!command || NATIVE.has(command.id) || (o.embed && !IN_EMBED.test(command.id))) return;
     const target = e.target instanceof Element ? e.target : null;
-    // Ctrl+S is a habit of people who are typing; without this the browser would save the page.
-    if ((s.editing || target?.closest(TYPING)) && command.id !== 'save') return;
+    // Habits of people who are typing: the browser would save the page on Ctrl+S and show its source on Ctrl+U.
+    const own = command.id === 'save' || (command.id === 'underline' && s.editing);
+    if ((s.editing || target?.closest(TYPING)) && !own) return;
     const plain = !pressed.mod && !pressed.alt;
     if (plain && CONTROL_KEYS.has(pressed.code) && target?.closest('button, a[href], input, summary, [role=menu], [role=dialog]')) return;
     if (command.id === 'escape' && usePanels.getState().open) {
       e.preventDefault();
       return usePanels.getState().hide();
     }
+    if (plain && isComing()) return;
     if (!runnable(command, editor, env())) {
       // Ctrl+S or Ctrl+P must not fall through to the browser's own dialog.
       if (pressed.mod && !/^Arrow/.test(pressed.code)) e.preventDefault();

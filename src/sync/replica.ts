@@ -89,7 +89,7 @@ export function hasWork(s: Slice): boolean {
   return false;
 }
 
-type PushPart = Pick<SyncRequest, 'push' | 'elements' | 'title' | 'settings' | 'was'>;
+export type PushPart = Pick<SyncRequest, 'push' | 'elements' | 'title' | 'settings' | 'was'>;
 
 /**
  * The next push, or null when everything is sent. While an earlier one has no
@@ -148,6 +148,12 @@ export function cancelPush(s: Slice) {
     if (p) s.setPending(id, { ...p, sent: null });
   }
   s.setBoard({ sending: null });
+}
+
+/** Even alone this element of the push is too much for one request. It stays here, and the others go on. */
+export function refuseSent(s: Slice, id: string) {
+  const p = s.pending.get(id);
+  if (p?.sent) s.setPending(id, { ...p, refused: { nonce: p.sent.nonce, code: 'invalid' } });
 }
 
 /** How many elements stay on this device because the server does not take them. */

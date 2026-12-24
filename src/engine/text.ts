@@ -1,4 +1,4 @@
-import type { FontKey, Lang } from './types';
+import type { El, FontKey, Lang } from './types';
 
 /** Fonts, direction, wrapping and measuring of mixed Arabic and Latin text. */
 
@@ -293,26 +293,52 @@ function fitting(word: string, max: number, measure: (s: string) => number): str
 /* ----------------------------------------------------------------- loading */
 
 const SAMPLE = 'أبجد هوّز Abc 123';
-const FACES = [
-  "400 24px 'Aref Ruqaa'",
-  "400 24px 'Patrick Hand'",
-  "400 24px 'Tajawal'",
-  "700 24px 'Tajawal'",
-  "400 24px 'Playpen Sans Arabic'",
-  "700 24px 'Playpen Sans Arabic'",
-  "400 24px 'Amiri'",
-  "700 24px 'Amiri'",
-];
+const FACES = {
+  /** What nearly every drawing is written with. */
+  everyday: ["400 24px 'Aref Ruqaa'", "400 24px 'Patrick Hand'", "400 24px 'Tajawal'", "700 24px 'Tajawal'"],
+  // Half a megabyte together, and few drawings use them.
+  pen: ["400 24px 'Playpen Sans Arabic'", "700 24px 'Playpen Sans Arabic'"],
+  naskh: ["400 24px 'Amiri'", "700 24px 'Amiri'"],
+};
+type FaceSet = keyof typeof FACES;
+const RARE: readonly FontKey[] = ['pen', 'naskh'] satisfies FaceSet[];
 
-let loading: Promise<void> | null = null;
-
-/** Loads every drawing font once, then drops measurements made with stand-ins. */
-export function loadFonts(): Promise<void> {
-  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
-  // A family that cannot load (offline, first visit) keeps its fallback.
-  loading ??= Promise.allSettled(FACES.map((f) => document.fonts.load(f, SAMPLE))).then(invalidate);
-  return loading;
+/** Which fonts these elements use besides the everyday ones, for loadFonts(). */
+export function rareFontsIn(els: Iterable<El>): FontKey[] {
+  const used = new Set<FontKey>();
+  for (const el of els) if ('font' in el) used.add(el.font);
+  return RARE.filter((font) => used.has(font));
 }
+
+const canLoad = () => typeof document !== 'undefined' && !!document.fonts;
+const setsFor = (families: readonly FontKey[]) => ['everyday', ...RARE.filter((font) => families.includes(font))] as FaceSet[];
+const loading = new Map<FaceSet, Promise<void>>();
+const arrived = new Set<FaceSet>();
+
+function loadSet(set: FaceSet): Promise<void> {
+  let promise = loading.get(set);
+  if (!promise) {
+    // A family that cannot load (offline, first visit) keeps its fallback.
+    promise = Promise.allSettled(FACES[set].map((f) => document.fonts.load(f, SAMPLE))).then(() => {
+      arrived.add(set);
+      invalidate();
+    });
+    loading.set(set, promise);
+  }
+  return promise;
+}
+
+/**
+ * Loads the everyday drawing fonts and `families` in addition, by default all
+ * there are. Each is loaded once, and then measurements made with stand-ins are
+ * dropped.
+ */
+export async function loadFonts(families: readonly FontKey[] = RARE): Promise<void> {
+  if (canLoad()) await Promise.all(setsFor(families).map(loadSet));
+}
+
+/** Whether loadFonts() with the same families has nothing left to wait for. */
+export const fontsArrived = (families: readonly FontKey[] = RARE): boolean => !canLoad() || setsFor(families).every((set) => arrived.has(set));
 
 /* ------------------------------------------------------------------ search */
 

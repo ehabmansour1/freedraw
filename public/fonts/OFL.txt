@@ -1,5 +1,4 @@
 IBM Plex Sans Arabic: Copyright 2019 IBM Corp. All rights reserved. (https://github.com/IBM/plex)
-IBM Plex Sans Arabic: Copyright 2019 IBM Corp. All rights reserved. (https://github.com/IBM/plex)
 Aref Ruqaa: Copyright 2015-2021 The Aref Ruqaa Project Authors (https://github.com/alif-type/aref-ruqaa), with Reserved Font Name EURM10.
 Tajawal: Copyright 2018 Boutros International. (http://www.boutrosfonts.com)
 Amiri: Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)

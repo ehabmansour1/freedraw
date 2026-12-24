@@ -6,20 +6,13 @@ import type { El, FileData, ImageEl, Scene, TextEl } from '@/engine/types';
 import { fromBase64, fromUtf8, inflate } from './binary';
 import { fromExcalidraw, isExcalidraw } from './excalidraw';
 import { boardInHtml } from './html';
+import { boardFromPdf } from './open-pdf';
 import { boardInPng, isPng, MAX_UNPACKED, pngChunks } from './png';
+import { ImportError } from './problem';
 import { boardInSvg } from './svg';
 import { parseScene } from './validate';
 
 /** Opens whatever somebody drops on the app. The content decides what a file is, never its name. */
-
-export type ImportProblem = 'unsupported' | 'empty' | 'newer' | 'too_large';
-
-export class ImportError extends Error {
-  constructor(readonly problem: ImportProblem) {
-    super(problem);
-    this.name = 'ImportError';
-  }
-}
 
 const MAX_FILE = 200 * 1024 * 1024;
 /** Pictures of a board larger than this are made smaller, or the server would refuse them. Base64 adds a third. */
@@ -130,8 +123,8 @@ async function fromPicture(file: File): Promise<Scene> {
 
 /**
  * Makes a board of a file: .freedraw and .json, our own PNG, SVG and HTML
- * exports, Excalidraw files and pictures, or any picture. Rejects with an
- * ImportError. The board gets the name of the file when it has none.
+ * exports, Excalidraw files and pictures, any picture, or the pages of a PDF.
+ * Rejects with an ImportError. The board gets the name of the file when it has none.
  */
 export async function importAny(file: File | Blob): Promise<Scene> {
   if (file.size > MAX_FILE) throw new ImportError('too_large');
@@ -140,6 +133,8 @@ export async function importAny(file: File | Blob): Promise<Scene> {
   // Files from a disk or a link often come without a type, and vector pictures are only recognised by it.
   const type = start.startsWith('<') ? 'image/svg+xml' : file.type;
   const named = new File([file], file instanceof File ? file.name : '', { type });
+  // Some programs put a few bytes of their own before the mark.
+  if (!isPng(bytes) && !/^[{<]/.test(start) && start.includes('%PDF-')) return boardFromPdf(bytes, named.name);
   let data: unknown = null;
   try {
     if (isPng(bytes)) data = await insidePng(bytes);

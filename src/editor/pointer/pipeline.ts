@@ -2,16 +2,16 @@ import { center, boundsOf } from '@/engine/geometry';
 import type { Pt } from '@/engine/types';
 import { expandGroups } from '../actions/arrange';
 import { resolver } from '../actions/units';
-import { selected } from '../store';
-import { hitTop } from '../tools/pick';
+import { getEl, selected } from '../store';
+import { pointedAt } from '../tools/pick';
 import type { Tools } from '../tools';
-import type { ToolContext, ToolEvent } from '../tools/types';
+import type { ToolEvent } from '../tools/types';
 import { fingers } from './fingers';
 import { useCanvasMenu } from './menu';
 import { usePenMode } from './pen-mode';
 import { pointerPosition } from './position';
 import { kindOf, local, toolEvent, type PointerKind } from './samples';
-import type { CanvasTool } from './surface';
+import type { CanvasTool, Surface } from './surface';
 import { listenWheel } from './wheel';
 
 /**
@@ -60,7 +60,7 @@ interface Contact {
 }
 
 interface Options {
-  ctx: ToolContext;
+  ctx: Surface;
   el: HTMLElement;
   tools: Tools;
   input: Input;
@@ -74,6 +74,8 @@ export function listenPointers({ ctx, el, tools, input }: Options): Pipeline {
   let space = false;
   let penAt = -Infinity;
   let press = 0;
+  /** What was selected before the first finger came down. */
+  let kept: string[] = [];
   let before: { time: number; at: Pt; clicks: number; kind: PointerKind } | null = null;
 
   const state = () => editor.getState();
@@ -133,7 +135,7 @@ export function listenPointers({ ctx, el, tools, input }: Options): Pipeline {
     if (s.mode !== 'edit') return;
     const p = local(el, { clientX: x, clientY: y });
     const world = { x: s.camera.x + p.x / s.camera.z, y: s.camera.y + p.y / s.camera.z };
-    const hit = hitTop(s, world, (input.kind === 'touch' ? 14 : 5) / s.camera.z, { locked: true });
+    const hit = pointedAt(s, world, ctx.reach(), { locked: true });
     if (!hit) s.select([]);
     else if (!s.selection.includes(hit.id)) s.select(expandGroups(editor, [hit.id]));
     useCanvasMenu.getState().open({ x, y, world, target: hit?.id ?? null });
@@ -209,11 +211,15 @@ export function listenPointers({ ctx, el, tools, input }: Options): Pipeline {
     capture(e.pointerId);
     hands.down(e.pointerId, local(el, e), e.timeStamp);
     if (hands.count > 1) {
+      const tapped = active?.role === 'tool';
       cancel();
+      // Zooming is not choosing: the first finger only happened to land on something.
+      if (tapped) state().select(kept.filter((id) => getEl(state(), id)));
       before = null;
       return;
     }
     settle();
+    kept = state().selection;
     start(e, usePenMode.getState().on && state().mode === 'edit' ? 'pan' : 'tool');
   }
 

@@ -6,7 +6,8 @@ const csp = (ancestors: string) =>
   [
     "default-src 'self'",
     // Pages are static, so inline scripts cannot carry a per-request nonce.
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+    // WebAssembly decodes the pictures inside scanned PDF files, see src/export/open-pdf.ts.
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

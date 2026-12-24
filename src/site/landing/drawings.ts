@@ -37,7 +37,7 @@ export function heroSketch(lang: Lang, wide: boolean): El[] {
 /** Points at the pens until somebody picks one up. */
 export function heroHint(lang: Lang): El[] {
   return drawing('hint', lang, (b) => {
-    b.text(-560, 566, ['جرّب القلم، الورقة كلها لك', 'Try the pen, the whole sheet is yours'], { font: 'pen', fontSize: 20, stroke: '#1971c2' });
+    b.text(-560, 566, ['جرّب القلم، الورقة كلها لك', 'Try the pen, the whole sheet is yours'], { fontSize: 23, stroke: '#1971c2' });
     b.line([-316, 608, -258, 646, -190, 654], { routing: 'curve', endHead: 'arrow', stroke: '#1971c2', strokeWidth: 2 });
   });
 }

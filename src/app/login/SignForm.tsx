@@ -99,7 +99,7 @@ export function SignForm({ mode, next, email, onEmail, onDone }: SignFormProps) 
             enterKeyHint="next"
             maxLength={80}
             value={name}
-            hint={t('يراه من تشاركهم لوحاتك', 'People you share boards with see it')}
+            hint={t('يراه من تشاركهم لوحاتك. إن تركته فارغًا ظهر لهم أول بريدك.', 'People you share boards with see it. If you leave it empty, they see the first part of your email.')}
             onChange={(e) => setName(e.target.value)}
           />
         )}

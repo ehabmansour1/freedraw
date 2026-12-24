@@ -14,6 +14,10 @@
   color: var(--text-2);
 }
 
+.more.more[aria-expanded='true'] {
+  color: var(--active-ink);
+}
+
 .more svg {
   inline-size: 13px;
   block-size: 13px;

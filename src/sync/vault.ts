@@ -16,6 +16,8 @@ export interface Vault {
   addFiles(files: readonly FileData[], upload: boolean): Promise<void>;
   uploads(): Promise<string[]>;
   uploaded(id: string): Promise<void>;
+  /** All pictures wait for their upload again: the server they had been sent to does not have them any more. */
+  resendFiles(): Promise<void>;
 }
 
 /** The device has no room left, or does not let this page store anything. */
@@ -64,5 +66,9 @@ export class MemoryVault implements Vault {
 
   async uploaded(id: string) {
     this.waiting.delete(id);
+  }
+
+  async resendFiles() {
+    for (const id of this.pictures.keys()) this.waiting.add(id);
   }
 }

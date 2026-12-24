@@ -59,3 +59,7 @@ export const nameVersion = async (id: string, name: string, token?: string): Pro
 
 export const readVersion = async (id: string, version: string, token?: string): Promise<Reply<VersionContent>> =>
   watchSession(await api('GET', `/api/drawings/${id}/versions/${version}`, { token }));
+
+/** Only the owner can, and only named versions; the automatic ones make room by themselves. */
+export const removeVersion = async (id: string, version: string): Promise<Reply<{ ok: true }>> =>
+  watchSession(await api('DELETE', `/api/drawings/${id}/versions/${version}`));

@@ -8,18 +8,22 @@ import { useEditor, useEditorApi } from '@/editor/context';
 import { els, getEl, type Editor } from '@/editor/store';
 import { paintScene } from '@/engine/canvas';
 import { boxContains } from '@/engine/geometry';
-import { fontsVersion, loadFonts } from '@/engine/text';
+import { fontsArrived, loadFonts } from '@/engine/text';
 import type { Box, Pt } from '@/engine/types';
 import { useI18n } from '@/i18n';
-import { cameraFor, viewBox } from '../shared/camera';
+import { viewBox } from '../shared/camera';
 import { boardImages } from '../shared/images';
-import { placeMap, toMap, toWorld, type Placement } from './map';
+import { mapCamera, placeMap, toMap, toWorld, type Placement } from './map';
 import { useMinimap } from './state';
 import s from './Minimap.module.css';
 
 const SIZE = { w: 208, h: 132 };
-/** The picture of the board is painted at most twice a second; the frame on it follows every movement. */
-const REFRESH = 500;
+/**
+ * The picture of the board is painted once the drawing has come to rest. That
+ * goes through every element, which must not hold up somebody who drags or
+ * types. The frame on it follows every movement.
+ */
+const REST = 300;
 
 const inkOf = (el: Element) => getComputedStyle(el).getPropertyValue('--accent');
 
@@ -36,7 +40,7 @@ function paintPicture(editor: Editor, dpr: number, canvas: HTMLCanvasElement): P
   if (!box || !ctx) return null;
   canvas.width = SIZE.w * dpr;
   canvas.height = SIZE.h * dpr;
-  const camera = cameraFor(box, SIZE, { maxZoom: 1 });
+  const camera = mapCamera(box, SIZE);
   paintScene(ctx, {
     els: els(st), camera, viewport: SIZE, dpr, paper: null, images: boardImages(editor).cache,
     rctx: { lang: st.viewLang, theme: st.theme, statusNames: st.settings.statusNames, resolve: (id) => getEl(st, id), all: () => els(st) },
@@ -62,7 +66,6 @@ function Map() {
     let picture: Picture | null = null;
     let frame = 0;
     let timer = 0;
-    let painted = -Infinity;
 
     const draw = () => {
       frame = 0;
@@ -89,20 +92,20 @@ function Map() {
       frame ||= requestAnimationFrame(draw);
     };
     const paint = () => {
-      timer = 0;
-      painted = performance.now();
       picture = paintPicture(editor, dpr, sheet);
       redraw();
     };
     const repaint = () => {
-      timer ||= window.setTimeout(paint, Math.max(0, painted + REFRESH - performance.now()));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(paint, picture ? REST : 0);
     };
 
     repaint();
-    if (!fontsVersion()) void loadFonts().then(repaint);
+    if (!fontsArrived()) void loadFonts().then(repaint);
     const offImages = boardImages(editor).onLoad(repaint);
     const offStore = editor.subscribe((now, before) => {
-      if (now.base !== before.base || now.viewLang !== before.viewLang || now.theme !== before.theme || now.settings !== before.settings) repaint();
+      // Pictures of a shared board often arrive after the elements that show them.
+      if (now.base !== before.base || now.files !== before.files || now.viewLang !== before.viewLang || now.theme !== before.theme || now.settings !== before.settings) repaint();
       if (now.camera !== before.camera || now.viewport !== before.viewport) redraw();
     });
     return () => {

@@ -29,6 +29,14 @@ describe('elements', () => {
     expect(accepts({ ...shape('a'), ...change })).toBe(false);
   });
 
+  // Boards are plain objects in the browser: these would find something there that is no element.
+  it.each(['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty', '__defineGetter__'])('refuses the id %s everywhere', (id) => {
+    const line = byType('line');
+    for (const change of [{ id }, { frame: id }, { groups: [id] }]) expect(accepts({ ...shape('a'), ...change })).toBe(false);
+    for (const end of ['start', 'end']) expect(accepts({ ...line, [end]: { id, fx: 0, fy: 0 } })).toBe(false);
+    expect(accepts({ ...byType('image'), fileId: id })).toBe(false);
+  });
+
   it('allows the three kinds of links', () => {
     for (const link of ['http://example.com', 'https://example.com/مسار?x=1#y', 'mailto:someone@example.com', null]) {
       expect(accepts(shape('a', { link }))).toBe(true);

@@ -55,6 +55,15 @@ function loadedFiles(): string[] {
   return [...new Set(urls.filter((u) => u.origin === location.origin).map((u) => u.pathname))];
 }
 
+/**
+ * Whether half a megabyte that may never be needed costs nobody anything. A
+ * browser that does not tell counts as no: it keeps those fonts when a board uses them.
+ */
+function isFreeLine(): boolean {
+  const line = (navigator as { connection?: { saveData?: boolean; type?: string; effectiveType?: string } }).connection;
+  return !!line && !line.saveData && line.type !== 'cellular' && line.effectiveType === '4g';
+}
+
 export function startWorker(build: string): (() => void) | undefined {
   // A board embedded in somebody else's page is not the app.
   if (!('serviceWorker' in navigator) || window.top !== window.self) return;
@@ -91,7 +100,10 @@ export function startWorker(build: string): (() => void) | undefined {
     if (reg.waiting && sw.controller) void offer(reg.waiting);
     watch(reg.installing);
     reg.addEventListener('updatefound', () => watch(reg.installing), { signal });
-    (await sw.ready).active?.postMessage({ type: 'keep', files: loadedFiles() });
+    const { active } = await sw.ready;
+    active?.postMessage({ type: 'keep', files: loadedFiles() });
+    // Browsers that tell about the line know quiet moments too.
+    if (isFreeLine()) requestIdleCallback(() => active?.postMessage({ type: 'rare' }));
   }
 
   function check() {

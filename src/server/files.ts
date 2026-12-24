@@ -2,8 +2,9 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import { reachable, type Caller } from './access';
 import { getDb } from './db';
 import { HttpError } from './errors';
-import { MAX_IMAGES, UNUSED_IMAGE_TTL } from './limits';
+import { MAX_IMAGES, SLACK_BYTES } from './limits';
 import { drawing, file, thumb } from './schema';
+import { limitStatement, recountStatement, unusedPictures, withRoom } from './storage';
 import { sniffImage } from './validate';
 
 export interface Picture {
@@ -35,13 +36,16 @@ export async function readFile(boardId: string, fileId: string, who: Caller): Pr
 export async function saveFile(boardId: string, fileId: string, data: Uint8Array): Promise<void> {
   const mime = requireImage(data);
   const db = await getDb();
+  const isNew = sql`
+    (select count(*) from ${file} where drawing_id = ${boardId}) < ${MAX_IMAGES}
+    and not exists (select 1 from ${file} where drawing_id = ${boardId} and id = ${fileId})`;
   const insert = async () => {
-    const [, found] = await db.batch([
+    const [, , , found] = await db.batch([
+      db.run(sql`update ${drawing} set bytes = bytes + ${data.byteLength} where id = ${boardId} and ${isNew}`),
+      limitStatement(db, boardId, 0, isNew),
       db.run(sql`
         insert into ${file} (drawing_id, id, mime, created_at, data)
-        select ${boardId}, ${fileId}, ${mime}, ${Date.now()}, ${data}
-        where (select count(*) from ${file} where drawing_id = ${boardId}) < ${MAX_IMAGES}
-        on conflict (drawing_id, id) do nothing`),
+        select ${boardId}, ${fileId}, ${mime}, ${Date.now()}, ${data} where ${isNew}`),
       db
         .select({ id: file.id })
         .from(file)
@@ -49,23 +53,10 @@ export async function saveFile(boardId: string, fileId: string, data: Uint8Array
     ]);
     return found.length > 0;
   };
-  if (await insert()) return;
-  await dropUnusedFiles(boardId);
-  if (!(await insert())) throw new HttpError(413, 'limit');
-}
-
-/** Makes room on a full board: pictures that no element and no version shows any more. */
-async function dropUnusedFiles(boardId: string): Promise<void> {
-  const db = await getDb();
-  await db.run(sql`
-    delete from ${file}
-    where drawing_id = ${boardId}
-      and created_at < ${Date.now() - UNUSED_IMAGE_TTL}
-      and id not in (
-        select data ->> '$.fileId' from element
-        where drawing_id = ${boardId} and deleted = 0 and data ->> '$.type' = 'image')
-      and id not in (
-        select f.value from version, json_each(version.files) as f where version.drawing_id = ${boardId})`);
+  if (await withRoom(boardId, insert)) return;
+  // As many pictures as a board can have: those nobody uses make way.
+  await db.batch([unusedPictures(db, boardId, Date.now()), recountStatement(db, boardId)]);
+  if (!(await withRoom(boardId, insert))) throw new HttpError(413, 'limit');
 }
 
 /** An empty board has no picture: the last one would show what was deleted. */
@@ -84,16 +75,20 @@ export async function readThumb(boardId: string, who: Caller): Promise<Picture> 
 export async function saveThumb(boardId: string, bytes: Uint8Array): Promise<number> {
   const row = { mime: requireImage(bytes), data: Buffer.from(bytes) };
   const db = await getDb();
-  const [, [board]] = await db.batch([
-    db
-      .insert(thumb)
-      .values({ drawingId: boardId, ...row })
-      .onConflictDoUpdate({ target: thumb.drawingId, set: row }),
-    db
-      .update(drawing)
-      .set({ thumbRev: sql`${drawing.rev}` })
-      .where(eq(drawing.id, boardId))
-      .returning({ thumbRev: drawing.thumbRev }),
-  ]);
+  const before = sql`coalesce((select length(${thumb.data}) from ${thumb} where ${thumb.drawingId} = ${boardId}), 0)`;
+  const [[board]] = await withRoom(boardId, () =>
+    db.batch([
+      db
+        .update(drawing)
+        .set({ thumbRev: sql`${drawing.rev}`, bytes: sql`${drawing.bytes} + ${bytes.byteLength} - ${before}` })
+        .where(eq(drawing.id, boardId))
+        .returning({ thumbRev: drawing.thumbRev }),
+      limitStatement(db, boardId, SLACK_BYTES),
+      db
+        .insert(thumb)
+        .values({ drawingId: boardId, ...row })
+        .onConflictDoUpdate({ target: thumb.drawingId, set: row }),
+    ]),
+  );
   return board.thumbRev;
 }

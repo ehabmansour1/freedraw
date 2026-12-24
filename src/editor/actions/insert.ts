@@ -2,7 +2,8 @@ import { bakeLine, type Resolve } from '@/engine/connect';
 import { boundsOf, center } from '@/engine/geometry';
 import { mirrorEl } from '@/engine/mirror';
 import type { El, Pt, Scene } from '@/engine/types';
-import { els, newId, selected, type Editor, type EditorActions, type EditorState } from '../store';
+import { els, newId, type Editor, type EditorActions, type EditorState } from '../store';
+import { firstLook } from './camera';
 import { movingSet, rehomed, resolver, wholeGroups } from './units';
 
 /** Putting ready-made elements on the board: copies, templates, pasted and imported drawings. */
@@ -75,14 +76,11 @@ export function insertScene(editor: Editor, scene: Scene, at?: Pt) {
   const names = { ...scene.settings.statusNames, ...s.settings.statusNames };
   if (Object.keys(names).length > Object.keys(s.settings.statusNames).length) s.setSettings({ statusNames: names });
   insertEls(editor, scene.settings.baseLang === s.viewLang ? list : list.map(mirrorEl), at);
-  if (empty) {
-    const added = selected(editor.getState());
-    const box = boundsOf(added, resolver(editor.getState()));
-    if (box) s.fit(box, { padding: Math.min(72, s.viewport.w * 0.07), maxZoom: 1 });
-  }
+  if (empty) firstLook(editor, 1);
 }
 
-const STEP = 24;
+/** How far a copy lies from what it was made of, or from the copy before it. */
+export const STEP = 24;
 
 /** Copies of `ids` moved by (dx, dy), by the id of their original. Writes nothing. */
 export function copiesOf(s: EditorState & EditorActions, ids: string[], by: Pt): Map<string, El> {

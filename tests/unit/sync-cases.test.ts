@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { El, ShapeEl } from '@/engine/types';
 import { getDb } from '@/server/db';
 import { receipt } from '@/server/schema';
@@ -86,6 +86,49 @@ describe('an answer that never arrives', () => {
     await talk(world, b);
     expect(late(b)).toMatchObject({ x: 500, h: 77 });
     expect(late(b).nonce).toBe(late(a).nonce);
+  });
+});
+
+describe('a page that closes before its changes were due', () => {
+  const texts = (requests: SyncRequest[]) => requests.map((request) => request.elements?.map(({ el }) => (el as ShapeEl).title.ar));
+
+  it('sends them without reading the device, and does not mistake them for new ones later', async () => {
+    const { world, a, b } = await twoPeople();
+    change(a, { title: { ar: 'آخر كلمة', en: '' } });
+    await a.commit(a.tabs[0]);
+    await a.link.prepare();
+    a.link.farewell();
+    // At once: a closing page gets no second moment.
+    expect(texts(world.letters.map((letter) => letter.request))).toEqual([['آخر كلمة']]);
+    await a.reload();
+    await world.deliver(0, 'ok');
+    await talk(world, b);
+    expect(box(b).title.ar).toBe('آخر كلمة');
+    change(b, { title: { ar: 'بعدها', en: '' } });
+    await talk(world, b);
+    // The next visit repeats the push under its old name. B has seen that text and replaced it.
+    await talk(world, a);
+    expect(box(a).title.ar).toBe('بعدها');
+    expect(await unsent(a)).toBe(0);
+  });
+
+  it('chooses anew when more was drawn after it got ready', async () => {
+    const { world, a } = await twoPeople();
+    for (const ar of ['أولًا', 'ثانيًا']) {
+      change(a, { title: { ar, en: '' } });
+      await a.commit(a.tabs[0]);
+      await a.link.prepare();
+    }
+    change(a, { title: { ar: 'ثالثًا', en: '' } });
+    await a.commit(a.tabs[0]);
+    await a.start();
+    expect(texts(world.letters.map((letter) => letter.request))).toEqual([['ثالثًا']]);
+    // It is under way now, so nothing is left to send at the end.
+    await a.link.prepare();
+    a.link.farewell();
+    expect(world.letters).toHaveLength(1);
+    await world.deliver(0, 'ok');
+    expect(await unsent(a)).toBe(0);
   });
 });
 
@@ -220,6 +263,30 @@ describe('large boards', () => {
     expect(vault.content.slice.board.unsent).toBe(0);
   });
 
+  it.each([
+    ['our server', 'too_large'],
+    ['the hosting, which knows no code of ours', null],
+  ] as const)('go up without the one element that is too much even alone for %s', async (_who, code) => {
+    // Not a real table: only its size counts here.
+    const huge = shape('huge', { body: { ar: 'ن'.repeat(3_000_000), en: '' } });
+    for (const els of [[huge, shape('box')], [shape('box'), huge]]) {
+      const vault = board(els);
+      let asked = 0;
+      const link = new Link(vault, async (request) => {
+        asked++;
+        return JSON.stringify(request).length > 2_000_000 ? { ok: false, status: 413, code } : takeAll(request);
+      });
+      // Counted, so that the bar says it is on this device only.
+      expect(await finish(link)).toMatchObject({ refused: { invalid: 1, limit: 0 } });
+      expect(asked).toBe(2);
+      expect(vault.content.slice.board.unsent).toBe(1);
+      expect([...vault.content.slice.pending.keys()]).toEqual(['huge']);
+      // It is not offered again until somebody changes it.
+      await finish(link);
+      expect(asked).toBe(2);
+    }
+  });
+
   it('try elements again that did not fit, once something was deleted', async () => {
     let room = false;
     const vault = board([shape('old')]);
@@ -240,6 +307,43 @@ describe('large boards', () => {
     expect(await finish(link)).toMatchObject({ refused: { limit: 0 } });
     expect(vault.content.slice.board.unsent).toBe(0);
   });
+});
+
+it('sends what was held back as soon as the link allows writing again', async () => {
+  const vault = board([shape('mine')], { role: 'view', since: 1 });
+  const pushed: number[] = [];
+  const link = new Link(vault, async (request) => {
+    pushed.push(request.elements?.length ?? 0);
+    const reply = takeAll(request);
+    return reply.ok ? { ok: true, data: { ...reply.data, role: 'edit' } } : reply;
+  });
+  expect(await link.round(true)).toMatchObject({ kind: 'done', more: true });
+  expect(await link.round(false)).toMatchObject({ kind: 'done', more: false });
+  expect(pushed).toEqual([0, 1]);
+});
+
+it('gives up when somebody else takes the turn again and again', async () => {
+  vi.useFakeTimers();
+  try {
+    const vault = board([]);
+    const link = new Link(vault, async (request) => {
+      await vault.update([], (s) => s.setBoard({ link: 'somebody else' }));
+      return takeAll(request);
+    });
+    const started = Date.now();
+    const all = (async () => {
+      for (let n = 1; ; n++) {
+        const round = await link.round(true);
+        if (round.kind !== 'done') return { n, round };
+      }
+    })();
+    await vi.runAllTimersAsync();
+    // The same as a server that does not answer, so nobody takes it for a lost board.
+    expect(await all).toMatchObject({ n: 6, round: { kind: 'refused', refusal: { status: 503 }, again: false } });
+    expect(Date.now() - started).toBeGreaterThan(20_000);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('drops what a server that starts over no longer knows, but nothing unsent', async () => {

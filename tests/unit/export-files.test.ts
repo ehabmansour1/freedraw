@@ -191,6 +191,19 @@ describe('files that carry their board', () => {
     }
   });
 
+  it('HTML marks lines and what they are attached to, with the same numbers in both languages', async () => {
+    const [a, b, c] = [shape('a', { z: 'a1' }), shape('b', { x: 500, z: 'a2' }), shape('c', { y: 900, z: 'a3' })];
+    const end = (id: string) => ({ id, fx: 0.5, fy: 0.5 });
+    const lines = [{ ...line, id: 'l1', z: 'a4', start: end('a'), end: end('b') }, { ...line, id: 'l2', z: 'a5', start: null, end: end('b') }, { ...line, id: 'l3', z: 'a6', start: null, end: null }];
+    const html = await (await exportHtml(scene([a, b, c, ...lines]), { lang: 'ar', theme: 'dark' })).text();
+    const drawings = html.split('<g id="draw-').slice(1);
+    expect(drawings).toHaveLength(2);
+    for (const drawing of drawings) {
+      expect([...drawing.matchAll(/data-node="(\d+)"/g)].map((m) => m[1])).toEqual(['0', '1']);
+      expect([...drawing.matchAll(/data-ends="([\d ]+)"/g)].map((m) => m[1])).toEqual(['0 1', '1']);
+    }
+  });
+
   it('HTML allows that one script by its fingerprint and nothing else', async () => {
     const html = await (await exportHtml(evil, { lang: 'en', theme: 'chalk' })).text();
     const policy = /Content-Security-Policy" content="([^"]+)"/.exec(html)![1];

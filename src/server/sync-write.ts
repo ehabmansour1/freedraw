@@ -1,21 +1,19 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
-import type { BatchItem } from 'drizzle-orm/batch';
 import { normalizeSearch } from '@/engine/text';
 import type { DocSettings, El } from '@/engine/types';
 import type { Copy, Presence } from '@/sync/types';
 import type { Board } from './access';
-import type { Db } from './db';
+import type { Db, Statement } from './db';
 import { elementText } from './element-text';
-import { MAX_ELEMENTS, MAX_SEARCH, PRESENCE_TTL, RECEIPT_TTL, TOMBSTONE_TTL } from './limits';
+import { KEEP_RECEIPTS, MAX_ELEMENTS, MAX_SEARCH, PRESENCE_TTL } from './limits';
 import { attempt, drawing, element, presence, receipt } from './schema';
-import { boardId, idList, type Claim, type StoredRow } from './sync-read';
+import { elementBytes } from './storage';
+import { idList, type Claim, type StoredRow } from './sync-read';
 
 /**
  * Every write of the sync route. The decisions were made from an earlier read,
  * so each statement checks again that nothing changed in between.
  */
-
-export type Statement = BatchItem<'sqlite'>;
 
 /** An element to store, and the stored copy it replaces. */
 export interface Winner {
@@ -31,6 +29,8 @@ export interface MetaChange<T> {
 
 export interface Changes {
   winners: Winner[];
+  /** Takes the board out of the trash. */
+  revive?: boolean;
   title?: MetaChange<string>;
   settings?: MetaChange<DocSettings>;
 }
@@ -39,10 +39,10 @@ export const hasChanges = (c: Changes) => c.winners.length > 0 || c.title !== un
 
 export function pushStatements(db: Db, board: Board, c: Changes, stored: Map<string, StoredRow>, now: number): Statement[] {
   const self = eq(drawing.id, board.id);
-  const ids = idList(c.winners.map((w) => w.el.id));
-  const live = sql`(
-    select count(*) from ${element}
-    where ${element.drawingId} = ${board.id} and ${element.deleted} = 0 and ${element.id} in ${ids})`;
+  // Counting only the pushed rows, before and after, spares reading the whole board.
+  const pushed = and(eq(element.drawingId, board.id), sql`${element.id} in ${idList(c.winners.map((w) => w.el.id))}`);
+  const live = sql`(select count(*) from ${element} where ${pushed} and ${element.deleted} = 0)`;
+  const bytes = sql`(select coalesce(sum(${elementBytes}), 0) from ${element} where ${pushed})`;
 
   const guarded = <T>(column: SQL, change: MetaChange<T>, to: SQL, from: SQL) =>
     change.from === undefined ? to : sql`case when ${from} then ${to} else ${column} end`;
@@ -62,8 +62,8 @@ export function pushStatements(db: Db, board: Board, c: Changes, stored: Map<str
       ...(c.settings && {
         settings: guarded(sql`${drawing.settings}`, c.settings, sql`${JSON.stringify(c.settings.to)}`, settingsAre),
       }),
-      // Counting only the pushed rows, before and after, spares reading the whole board.
-      ...(c.winners.length > 0 && { count: sql`${drawing.count} - ${live}` }),
+      ...(c.revive && { trashedAt: null }),
+      ...(c.winners.length > 0 && { count: sql`${drawing.count} - ${live}`, bytes: sql`${drawing.bytes} - ${bytes}` }),
     })
     .where(self);
   if (!c.winners.length) return [bump];
@@ -93,6 +93,7 @@ export function pushStatements(db: Db, board: Board, c: Changes, stored: Map<str
       // NULL breaks NOT NULL and with it the whole transaction, which is the
       // only way a batch can stop itself when the board would get too big.
       count: sql`case when ${total} > ${MAX_ELEMENTS} and ${total} > ${board.count} then null else ${total} end`,
+      bytes: sql`${drawing.bytes} + ${bytes}`,
       ...(words && {
         search: sql`coalesce((
           select substr(group_concat(${element.search}, ' '), 1, ${MAX_SEARCH}) from ${element}
@@ -132,6 +133,12 @@ export function receiptStatement(db: Db, id: string, t: Ticket, now: number): St
       push = excluded.push, seen_at = excluded.seen_at`);
 }
 
+/** Needed when a browser pushes for the first time: only then there is one more. */
+export const forgetReceipts = (db: Db, id: string): Statement =>
+  db.run(sql`
+    delete from ${receipt} where drawing_id = ${id} and client not in (
+      select client from ${receipt} where drawing_id = ${id} order by seen_at desc limit ${KEEP_RECEIPTS})`);
+
 /** Counts one push; a finished window starts over. */
 export const countStatement = (db: Db, key: string, window: number, now: number): Statement =>
   db
@@ -153,22 +160,5 @@ export function presenceStatements(db: Db, id: string, client: string, data: Pre
       .values({ drawingId: id, client, ...row })
       .onConflictDoUpdate({ target: [presence.drawingId, presence.client], set: row }),
     db.delete(presence).where(sql`${presence.seenAt} < ${now - PRESENCE_TTL}`),
-  ];
-}
-
-/** Forgets old deletions and remembers up to which revision that happened. */
-export function purgeStatements(db: Db, which: SQL | undefined, now: number): Statement[] {
-  const old = and(
-    eq(element.drawingId, boardId(which)),
-    eq(element.deleted, true),
-    sql`${element.changedAt} < ${now - TOMBSTONE_TTL}`,
-  );
-  return [
-    db
-      .update(drawing)
-      .set({ purgedRev: sql`max(${drawing.purgedRev}, coalesce((select max(${element.rev}) from ${element} where ${old}), 0))` })
-      .where(which),
-    db.delete(element).where(old),
-    db.delete(receipt).where(and(eq(receipt.drawingId, boardId(which)), sql`${receipt.seenAt} < ${now - RECEIPT_TTL}`)),
   ];
 }

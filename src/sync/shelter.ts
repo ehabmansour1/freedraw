@@ -15,11 +15,18 @@ const stampOf = ({ updatedAt, since, unsent, link }: StoredBoard) => [updatedAt,
  * another one, so rows that somebody else went on with are never thrown away.
  */
 export class Shelter {
+  private static readonly known = new WeakMap<MemoryVault, Shelter>();
+
   /** `left`: what the rows on the device looked like when this tab left them, null when there are none of ours. */
-  constructor(
+  private constructor(
     readonly vault: MemoryVault,
     private left: string | null = null,
-  ) {}
+  ) {
+    Shelter.known.set(vault, this);
+  }
+
+  /** For a board that is in memory already. Opened again on the same page, it goes on in the shelter it had. */
+  static of = (vault: MemoryVault): Shelter => Shelter.known.get(vault) ?? new Shelter(vault);
 
   /** For a tab that has just been refused. `stored`: what the device still has, if it can be read. */
   static open(stored: Slice | null, editor: Editor, board: StoredBoard): Shelter {

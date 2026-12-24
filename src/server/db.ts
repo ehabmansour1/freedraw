@@ -1,10 +1,14 @@
 import type { Client } from '@libsql/client';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { drizzle } from 'drizzle-orm/libsql/http';
 import { databaseConfig } from './env';
 import * as schema from './schema';
 
 export type Db = LibSQLDatabase<typeof schema> & { $client: Client };
+
+/** One part of a batch, which runs as a single transaction. */
+export type Statement = BatchItem<'sqlite'>;
 
 const BUSY_TIMEOUT = 5_000;
 

@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n';
 import { useSession } from '@/lib/auth-client';
 import { Header } from '@/site/Header';
 import { loginPath } from '@/site/next-path';
+import { usePageTitle } from '@/site/use-page-title';
 import { DataSection } from './DataSection';
 import { DevicesSection } from './DevicesSection';
 import { NameSection } from './NameSection';
@@ -17,6 +18,7 @@ import s from './account.module.css';
 
 export function AccountPage() {
   const { t } = useI18n();
+  usePageTitle(t('حسابي', 'My account'));
   const router = useRouter();
   const { data, isPending, error, refetch } = useSession();
   // An error only means the server did not answer: no reason to send anyone away.

@@ -1,11 +1,12 @@
 import { flushSync } from 'react-dom';
 import { ImageCache } from '@/engine/canvas';
-import { loadFonts } from '@/engine/text';
+import { loadFonts, rareFontsIn } from '@/engine/text';
 import { listenPointers, type Input } from '../pointer/pipeline';
 import { predictedPoints } from '../pointer/samples';
 import type { Surface } from '../pointer/surface';
 import { getEl, type Editor } from '../store';
 import { createTools } from '../tools';
+import { followed } from '../tools/follow';
 import { renderCtx } from './context';
 import { OverlayLayer } from './overlay';
 import { SceneLayer } from './scene';
@@ -15,6 +16,8 @@ import { SceneLayer } from './scene';
 /** More pixels than this cost a lot and cannot be seen on a drawing. */
 const MAX_DPR = 2;
 const REACH = { mouse: 5, pen: 8, touch: 14 };
+/** Far away a few pixels are a large piece of the board: a finger would find every arrow over a box instead of the box. */
+const MOST_REACH = 24;
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -65,6 +68,7 @@ export function mountStage(editor: Editor, root: HTMLElement, sceneCanvas: HTMLC
       if (overlayCanvas.style.mixBlendMode !== blend) overlayCanvas.style.mixBlendMode = blend;
       const moving = overlayLayer.paint(overlay!, {
         state: s, dpr, images, px, tool: shown, ownSelection: tool === tools.select && !s.editing, still: calm.matches,
+        follow: followed(editor).getState().id,
       });
       if (moving) redraw();
     }
@@ -96,7 +100,7 @@ export function mountStage(editor: Editor, root: HTMLElement, sceneCanvas: HTMLC
     px,
     view: () => renderCtx(state()),
     coarse: () => input.kind === 'touch',
-    reach: () => px(REACH[input.kind]),
+    reach: () => Math.min(px(REACH[input.kind]), MOST_REACH),
     predicted: () => (input.last ? predictedPoints(editor, overlayCanvas, input.last) : []),
     setFaded(ids) {
       if (ids === faded || (!ids.size && !faded.size)) return;
@@ -132,6 +136,8 @@ export function mountStage(editor: Editor, root: HTMLElement, sceneCanvas: HTMLC
     pipeline.toolChanged(was);
   });
 
+  const unfollow = followed(editor).subscribe(redraw);
+
   const resize = new ResizeObserver(([entry]) => {
     const { width: w, height: h } = entry.contentRect;
     const { viewport } = state();
@@ -144,11 +150,13 @@ export function mountStage(editor: Editor, root: HTMLElement, sceneCanvas: HTMLC
   resize.observe(root);
 
   let live = true;
-  void loadFonts().then(() => {
+  const fontsCame = () => {
     if (!live) return;
     repaint();
     redraw();
-  });
+  };
+  // What the board is written with comes first, and then what might be written next.
+  void loadFonts(rareFontsIn(Object.values(state().base))).then(fontsCame).then(() => loadFonts()).then(fontsCame);
   const onResolution = () => {
     repaint();
     redraw();
@@ -159,6 +167,7 @@ export function mountStage(editor: Editor, root: HTMLElement, sceneCanvas: HTMLC
   return () => {
     live = false;
     unsubscribe();
+    unfollow();
     resize.disconnect();
     window.removeEventListener('resize', onResolution);
     pipeline.stop();

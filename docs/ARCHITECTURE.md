@@ -38,7 +38,10 @@ Taken from the hand-drawn process map the project grew from: white dotted paper,
 wobbly double strokes, slanted hachure fills, slightly tilted notes, white
 floating *islands* (radius 10, `0 1px 5px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.05)`),
 Open Color pastels. Ink `#1e1e1e`, active `#e7f5ff` on `#1864ab`, hover `#f1f3f5`.
-Interface, headings included: Thmanyah Sans where the device has it, otherwise IBM Plex Sans Arabic (the licence of Thmanyah does not allow serving its files). The name of the app and the drawings: Aref Ruqaa (Arabic) with Patrick Hand (Latin), and Tajawal for smaller text on the board.
+The main button is a pill in the ink of the page. Interface, headings included:
+Thmanyah Sans where the device has it, otherwise IBM Plex Sans Arabic (the licence of
+Thmanyah does not allow serving its files). The name of the app and the drawings:
+Aref Ruqaa (Arabic) with Patrick Hand (Latin), and Tajawal for smaller text on a board.
 Tokens live in `src/app/globals.css`; components use CSS modules and tokens only.
 
 ## Modules
@@ -49,7 +52,7 @@ Tokens live in `src/app/globals.css`; components use CSS modules and tokens only
 |---|---|
 | `types.ts`, `theme.ts`, `mirror.ts` | the model, colours, mirroring (done, do not change without need) |
 | `sketch.ts` | `rng(seed)`, `segment`, `polygon`, `ellipse`, `curve`, `hachure`, `crossHatch`, `dots`, `arrowHead`; all return SVG path strings |
-| `text.ts` | `fontStack(font, lang)`, `textDir(s, lang): 'rtl'\|'ltr'`, `isolate(line, dir)`, `layoutText(s, {font, size, maxWidth?, lang, weight?}): {lines: {s, w}[], w, h, lineH, dir, ascent}`, `loadFonts(): Promise<void>`, `fontsVersion()`, `normalizeSearch(s)` |
+| `text.ts` | `fontStack(font, lang)`, `textDir(s, lang): 'rtl'\|'ltr'`, `isolate(line, dir)`, `layoutText(s, {font, size, maxWidth?, lang, weight?}): {lines: {s, w}[], w, h, lineH, dir, ascent}`, `loadFonts(families?): Promise<void>` (the everyday fonts, plus the named large ones `pen` and `naskh`; everything without an argument, as exports need), `rareFontsIn(els)`, `fontsArrived(families?)`, `fontsVersion()` (goes up with each set that arrives), `normalizeSearch(s)` |
 | `connect.ts` | `resolveLine(line, resolve): LineGeom` (`{a, b, d, points: Pt[], label: Pt, ta: Pt, tb: Pt}` in world units), `bakeLine(line, resolve): LineEl`, `bindingAt(el, pt): Binding`, `portPoints(el): Pt[]` |
 | `geometry.ts` | `elBox(el, resolve?)`, `boundsOf(els, resolve?)`, `outline(el): Pt[]`, `hitEl(el, pt, tol, resolve?)`, `rotate(pt, c, a)`, `boxHit`, `boxContains`, `unionBox`, `center` |
 | `render.ts` | `RenderCtx = {lang, theme, statusNames, resolve(id), all(): El[]}`, `opsFor(el, ctx): Op[]` (cached), `measureEl(el, lang): {w, h}` minimum size for its text |
@@ -71,7 +74,12 @@ no strong character of that script, in which case its own script decides.
 | `store.ts` | state and actions (done) |
 | `context.tsx` | `EditorProvider`, `useEditor(selector)`, `useEditorApi()` |
 | `Canvas.tsx` | scene canvas + overlay canvas, pointer pipeline, pan and zoom |
+| `actions/camera.ts` | every camera move that fits something. One set of insets per side for the floating bars; `firstLook()` decides how a board opens, and `ui/shell/open-well.ts` gives up as soon as somebody starts to work |
 | `tools/*` | one file per tool, all implementing `ToolHandler` in `tools/types.ts` |
+| `tools/pick.ts` | `hitTop()`: what is drawn at a point (eraser). `pointedAt()`: what a press takes hold of, which includes the empty middle of an outlined shape |
+| `tools/text-fields.ts` | the texts of an element, and pure helpers that add, remove and move table rows, columns and milestones |
+| `tools/follow.ts` | the element under the pointer, whose lines the overlay draws thicker |
+| `commands/parts.ts`, `commands/touched.ts` | commands for one cell or milestone: the one touched last, otherwise the last one |
 | `TextEditor.tsx` | textarea over the canvas |
 | `commands.ts` | `COMMANDS: Command[]`: every action with id, bilingual title, keywords, shortcut, `run(editor, env)`, `enabled?`. Menus, palette, context menu and keyboard all use this list |
 | `keyboard.ts`, `clipboard.ts`, `snap.ts` | |
@@ -87,9 +95,9 @@ no strong character of that script, in which case its own script decides.
 |---|---|
 | `src/components` | UI kit: `Island`, `IconButton`, `Button`, `Dialog`, `Menu`, `Popover`, `Segmented`, `Switch`, `Field`, `Tooltip`, `toast()`, `Logo`, `Sketch` (renders engine ops as inline SVG in a page) |
 | `src/i18n` | `I18nProvider`, `useI18n(): {lang, dir, t, setLang}`, `formatDate`, `formatAgo` |
-| `src/export` | `exportPng`, `exportSvg`, `exportPdf`, `exportHtml`, `exportFile`, `copyPng`, `shareImage`, `recordVideo`, `importAny(File)` |
+| `src/export` | `exportPng`, `exportSvg`, `exportPdf`, `exportHtml`, `exportFile`, `copyPng`, `shareImage`, `recordVideo`, `importAny(File)`. PDF files open as up to 30 pages, each a locked picture in a frame (`open-pdf.ts`); PDF.js comes from our own site and only when it is needed. An `ImportError` may carry a `detail` in both languages, shown instead of the general message |
 | `src/diagram` | `parseDiagram(text)`, `layoutDiagram(...)`: Arabic or English text to a flowchart |
-| `src/templates` | `TEMPLATES: Template[]` with bilingual names and `build(): Scene` |
+| `src/templates` | `TEMPLATES: Template[]` with bilingual names and `build(): Promise<Scene>`; a template that uses a large font names it |
 | `src/sync` | IndexedDB, outbox, sync loop, board list |
 | `src/server` | database, auth, access checks, validation |
 
@@ -106,7 +114,7 @@ ids are given. Each is one undo step.
 `selectAll`, `expandGroups(editor, ids)`, `quickConnect(editor, 'left' | 'right' | 'up' | 'down')` (new connected node),
 `wrapInFrame`, `insertScene(editor, scene, at?: Pt)` (new ids, keeps bindings, selects it), `insertEls`,
 `makeEl(editor, type, box, extra?)` (element from the current brush), `setStatus(editor, status | null)`,
-`setStyle(editor, patch)` (selection, or the brush when nothing is selected), `fitAll`, `fitWidth`, `fitSelection`,
+`setStyle(editor, patch)` (selection, or the brush when nothing is selected), `fitAll`, `fitWidth`, `fitSelection`, `firstLook`,
 `goTo(editor, id)`, `addImage(editor, blob, at?)`, `copy`, `cut`, `paste`, `pasteText`, `contentBox(editor): Box | null`,
 `frames(editor): FrameEl[]` (slides in reading order: top to bottom, then from the start side).
 
@@ -125,13 +133,19 @@ useBoards(o: {view: 'all' | 'starred' | 'trash'; q: string}): {items: BoardItem[
 createBoard(o?: {title?; lang?: Lang; scene?: Scene}): Promise<string>   // returns the id
 renameBoard(id, title), starBoard(id, on), trashBoard(id), restoreBoard(id), deleteBoard(id), duplicateBoard(id): Promise<string>
 loadScene(id): Promise<Scene | null>
-exportAll(): Promise<Blob>        // every board in one zip or JSON file
-claimDeviceBoards(): Promise<number>   // after signing in: uploads guest boards
+exportAll(): Promise<{file: Blob | null; missing: string[]; listKnown: boolean}>   // missing: titles of boards left out
+deviceBoards(): Promise<{id; title}[]>   // guest boards on this device
+claimDeviceBoards(): Promise<number>   // moves them into the account. Only for a new account or after a yes
+unsentGuestWork(token): Promise<{id; title; count; save(): Promise<string>} | null>   // behind a link that is dead now
 forgetAccountBoards(): Promise<void>   // after signing out: removes synced copies from this device
 
 // session.ts
-attachSync(editor, {boardId, shareToken?, user?}): Promise<SyncHandle>  // loads from IndexedDB, then the network
-interface SyncHandle { role; detach(): Promise<void>; flush(): Promise<void>; sendCursor(p: Pt | null): void }
+attachSync(editor, {boardId, shareToken?, user?, signal?}): Promise<SyncHandle>  // loads from IndexedDB, then the network
+interface SyncHandle { role; detach(): Promise<void>; flush(): Promise<void>; sendCursor(p: Pt | null): void;
+  mayClose(): boolean }   // false: some work exists in this page only
+
+// pictures.ts
+withAllPictures(scene, {id, token?}): Promise<{scene; missing: number}>
 ```
 
 ## Routes
@@ -143,9 +157,9 @@ interface SyncHandle { role; detach(): Promise<void>; flush(): Promise<void>; se
 | `/boards` | my boards |
 | `/new?template=` | creates a board and opens it; works without an account |
 | `/d/[id]` | editor. Rewritten to the static page `/draw`, which reads the id from the address, so one cached shell opens every board offline |
-| `/s/[token]` | shared board with its own link preview |
-| `/embed/[token]` | read-only board for iframes |
-| `/open` | opens a `.freedraw` file from the operating system |
+| `/s/[token]` | shared board with its own link preview. `?lang=ar\|en` chooses the language it opens in |
+| `/embed/[token]` | read-only board for iframes, also with `?lang=` |
+| `/open` | opens a file from the operating system, or what another app shared. In a browser tab it asks first |
 | `/account` | name, passkeys, password, export, delete account |
 
 ## Server API
@@ -160,14 +174,18 @@ JSON. Errors are `{error: code}` with a proper status. A session cookie or an
 | `GET /api/drawings/:id` | → `{item, role}` |
 | `PATCH /api/drawings/:id` | `{title?, starred?, trashed?}` → `{item}` |
 | `DELETE /api/drawings/:id` | permanent, only from the trash |
-| `POST /api/drawings/:id/sync` | `{client, since, elements?: El[], title?, settings?, presence?: {name, color, cursor, selection}}` → `{rev, reset?, elements, title, settings, role, peers}` |
+| `POST /api/drawings/:id/sync` | `SyncRequest` → `SyncResponse`, both in `src/sync/types.ts` |
 | `GET, PUT /api/drawings/:id/files/:fid` | image bytes, immutable |
 | `GET, PUT /api/drawings/:id/thumb` | small webp |
 | `GET, POST /api/drawings/:id/versions` | list; save a named version |
-| `GET /api/drawings/:id/versions/:vid` | → `{elements, settings, title}` |
+| `GET /api/drawings/:id/versions/:vid` | → `{elements, settings, title}`, streamed: the hosting refuses finished answers over 4.5 MB, and Next takes `Content-Encoding` off the answers of routes |
+| `DELETE /api/drawings/:id/versions/:vid` | → `{ok: true}`; owner only, named versions only |
 | `POST /api/drawings/:id/share` | `{mode: 'off'\|'view'\|'edit', rotate?}` → `{item}` |
 | `GET /api/share/:token` | → `{id, title, role, ownerName}` |
 | `GET /api/share/:token/image` | picture for link previews |
+
+Changing or deleting a board and deleting a version read the session from the database;
+everything else may use the cookie, which can be five minutes behind.
 
 `DrawingMeta = {id, title, rev, starred, shareMode, shareToken, count, thumbRev, createdAt, updatedAt, trashedAt}` (shared type in `src/sync/types.ts`).
 
@@ -180,13 +198,20 @@ JSON. Errors are `{error: code}` with a proper status. A session cookie or an
   `{el, base: {version, nonce} | null}`. The server stores it only if its row is still
   that copy (or already is the pushed one, so a retry is harmless). Otherwise it
   answers with its own copy in `conflicts`, and the client merges.
+* A push has a name (`push`). When its answer got lost the same push is repeated under
+  the same name, and the `receipt` table still knows what was stored the first time.
+  `accepted` lists what was stored, `rejected` what cannot be: `invalid` or `limit`.
+* A viewer gets a deleted element without its content. A device that had the element
+  keeps what it knows (`whole()` in `replica.ts`), so undo still works.
 * **Three-way merge** (`src/sync/merge.ts`, pure): fields changed here keep the local
   value, the others take the remote one; bilingual text merges per language, table
   cells and timeline items individually. Both changed the same field: the local one
   wins. Editing beats deleting. The result gets a higher version and is pushed again.
   So one person can move a box while another edits its Arabic label.
-* Push 800 ms after the last change, at most 3 s apart, one request at a time, at
-  once when the tab is hidden. An outbox row keeps the last copy received from the
+* A shared board pushes 800 ms after the last change, at most 3 s apart; a private one
+  after 8 s, at most 20 s apart, because nobody else is waiting. One request at a time,
+  at once when the tab is hidden. From seven people on, everything gets rarer in
+  proportion, at most 8 s apart. An outbox row keeps the last copy received from the
   server as its merge base, and is cleared only if the element did not change while
   the request was on its way.
 * Images have their own upload queue: stored locally first, uploaded by content hash,
@@ -195,6 +220,9 @@ JSON. Errors are `{error: code}` with a proper status. A session cookie or an
   1.5 s while others are active, growing to 8 s, stopping after 4 idle minutes.
   Viewers of a shared link: every 15 s, stopping after 10 minutes. Hidden tabs never
   poll. The Hobby plan has one million requests a month for the whole team.
+* One opening of a board fetches at a time (Web Lock), and an `AbortSignal` ends an
+  opening that nobody waits for. A board missing from the list leaves the device only
+  after a 404 of its own, and never with unsent work.
 * An element being dragged or edited is not replaced under the pointer; the remote
   copy waits until the gesture ends.
 * When saving cannot succeed (access removed, board deleted, too large, device storage
@@ -205,7 +233,15 @@ JSON. Errors are `{error: code}` with a proper status. A session cookie or an
 ## Limits
 
 5,000 elements and 200 images per board, 1 MB per image after compression, 500
-boards per account, 2,000 points per stroke, 20,000 characters per text.
+boards per account, 2,000 points per stroke, 20,000 characters per text. These are
+limits of the account: a file is always opened whole on the device.
+
+60 MB per board and 250 MB per account. `drawing.bytes` counts elements (deleted ones
+too), pictures, the thumbnail and versions; every write keeps it right in its own
+transaction, and every automatic version counts again. What does not fit comes back as
+`rejected` with `limit`; pictures and named versions answer 413. Deletions always go
+through. A full board first forgets old deletions (raising `purgedRev`), old automatic
+versions and unused pictures.
 
 ## Development
 

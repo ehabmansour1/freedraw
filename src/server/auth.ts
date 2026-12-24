@@ -3,7 +3,7 @@ import { waitUntil } from '@vercel/functions';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { clearAttempts, SIGN_IN, takeAttempt } from './attempts';
+import { addressOf, clearTries, SIGN_IN, tryAccount } from './attempts';
 import { deleteBoardsOf } from './cleanup';
 import { getDb, type Db } from './db';
 import { authSecret, googleKeys, isProduction, mailKeys, siteUrl, trustedOrigins } from './env';
@@ -79,7 +79,7 @@ function createAuth(db: Db) {
       window: MINUTE,
       max: 100,
       // A whole classroom shares one address, so these allow more than the default 3 in 10 seconds.
-      // Guessing one account's password is stopped by the hooks below, from any address.
+      // Guessing one account's password is stopped by the hooks below.
       customRules: {
         '/sign-in/*': { window: MINUTE, max: 30 },
         '/sign-up/*': { window: MINUTE, max: 30 },
@@ -92,14 +92,15 @@ function createAuth(db: Db) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== '/sign-in/email' || typeof ctx.body?.email !== 'string') return;
-        const wait = await takeAttempt(SIGN_IN, ctx.body.email);
+        const wait = await tryAccount(SIGN_IN, ctx.body.email, addressOf(ctx.request ?? ctx.headers, ctx.context.options));
         if (!wait) return;
         // The same header as the limits per address, so the page reads one.
         const headers = { 'X-Retry-After': String(wait) };
         throw new APIError('TOO_MANY_REQUESTS', { code: 'TOO_MANY_ATTEMPTS', message: 'Too many attempts' }, headers);
       }),
       after: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === '/sign-in/email' && ctx.context.newSession) await clearAttempts(SIGN_IN, ctx.context.newSession.user.email);
+        if (ctx.path !== '/sign-in/email' || !ctx.context.newSession) return;
+        await clearTries(SIGN_IN, ctx.context.newSession.user.email, addressOf(ctx.request ?? ctx.headers, ctx.context.options));
       }),
     },
 

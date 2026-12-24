@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { center, rotate } from '@/engine/geometry';
 import { drawAngle, opsFor, textBlock, type RenderCtx, type TextBlock } from '@/engine/render';
 import { haloWidth } from '@/engine/render/paint';
@@ -11,15 +11,29 @@ import { fitted } from './actions/sizing';
 import { useEditor, useEditorApi } from './context';
 import { renderCtx } from './paint/context';
 import { getEl, type EditingTarget, type TextField } from './store';
-import { cellBelow, readField, withRow, writeField } from './tools/text-fields';
+import { cellBelow, readField, withMilestone, withRow, writeField } from './tools/text-fields';
 import { fieldsOf, oneLine } from './tools/text-target';
 import styles from './TextEditor.module.css';
 
 /** The input that lies over a text of the board while it is being typed. */
-export function TextEditor() {
+export function TextEditor({ board }: { board: RefObject<HTMLElement | null> }) {
   const { editing, mode } = useEditor((s) => ({ editing: s.editing, mode: s.mode }));
-  if (!editing || mode !== 'edit') return null;
-  return <Field key={`${editing.id} ${editing.field} ${editing.item ?? ''}`} target={editing} />;
+  const target = mode === 'edit' ? editing : null;
+  /** The board showed its focus ring when the typing began, so somebody works with the keyboard. */
+  const byKeys = useRef(false);
+
+  // The input takes the focus away with it. Without a way back the next Tab would start at the top of the page.
+  const open = !!target;
+  useEffect(() => {
+    if (open) return;
+    if (byKeys.current && document.activeElement === document.body) board.current?.focus({ preventScroll: true });
+    byKeys.current = false;
+  }, [open, board]);
+
+  const opening = () => {
+    byKeys.current ||= !!board.current?.matches(':focus-visible');
+  };
+  return target && <Field key={`${target.id} ${target.field} ${target.item ?? ''}`} target={target} onOpen={opening} />;
 }
 
 /** Phones zoom the page when a smaller text gets the focus. */
@@ -33,7 +47,7 @@ const COMFORTABLE = 14;
 const NAMES: Record<TextField, [ar: string, en: string]> = {
   title: ['العنوان', 'Title'],
   body: ['التفاصيل', 'Details'],
-  tag: ['وسم الملصق', 'Note tag'],
+  tag: ['وسم الملاحظة', 'Note tag'],
   text: ['النص', 'Text'],
   label: ['نص الخط', 'Line label'],
   badge: ['نص الشارة', 'Badge text'],
@@ -43,10 +57,11 @@ const NAMES: Record<TextField, [ar: string, en: string]> = {
 /** Shown in fields that would otherwise be an invisible empty spot. */
 const HINTS: Partial<Record<TextField, [ar: string, en: string]>> = { body: ['تفاصيل', 'Details'], tag: ['وسم', 'Tag'] };
 
-function Field({ target }: { target: EditingTarget }) {
+function Field({ target, onOpen }: { target: EditingTarget; onOpen: () => void }) {
   const editor = useEditorApi();
   const { t } = useI18n();
   const input = useRef<HTMLTextAreaElement>(null);
+  const typed = useRef(false);
   const { el, camera, viewLang: lang, theme } = useEditor((s) => ({ el: getEl(s, target.id), camera: s.camera, viewLang: s.viewLang, theme: s.theme, settings: s.settings }));
   // A box never gets smaller than it was when its text was opened.
   const [least] = useState(el?.h);
@@ -56,9 +71,11 @@ function Field({ target }: { target: EditingTarget }) {
   const block = el && textBlock(el, target, ctx);
   const look = useLook(el, target, ctx, theme);
 
+  const opening = useRef(onOpen);
   useLayoutEffect(() => {
     const field = input.current;
     if (!field) return;
+    opening.current();
     field.focus({ preventScroll: true });
     // Moving through a table replaces what is there, like in a spreadsheet; elsewhere people add to it.
     if (target.field === 'cell') field.select();
@@ -67,13 +84,16 @@ function Field({ target }: { target: EditingTarget }) {
   }, [editor, target]);
 
   const height = block?.box.h;
+  // Text that does not wrap gets longer without ever getting higher.
+  const loose = !!el && !wraps(el, target);
+  const width = loose && block ? block.layout.w : 0;
   useLayoutEffect(() => {
-    const show = () => input.current && reveal(editor, input.current);
+    const show = () => input.current && reveal(editor, input.current, typed.current, loose);
     show();
     const { visualViewport } = window;
     visualViewport?.addEventListener('resize', show);
     return () => visualViewport?.removeEventListener('resize', show);
-  }, [editor, height]);
+  }, [editor, height, width, loose]);
 
   if (!el || !text || !block) return null;
 
@@ -86,6 +106,7 @@ function Field({ target }: { target: EditingTarget }) {
     const now = getEl(s, target.id);
     if (!now) return;
     const clean = oneLine(target) ? value.replace(/\s*\n\s*/g, ' ') : value;
+    typed.current = true;
     s.begin();
     s.put([fitted(writeField(now, target, lang, clean), lang, renderCtx(s), least)]);
   };
@@ -95,15 +116,23 @@ function Field({ target }: { target: EditingTarget }) {
     else leave();
   };
 
-  /** The text before or after this one. Behind the last cell of a table a new row begins. */
+  /** The text before or after this one. Behind the last cell of a table a new row begins, and behind the last milestone a new one. */
   const step = (by: 1 | -1) => {
     const list = fieldsOf(el);
     const i = list.findIndex((f) => f.field === target.field && f.item === target.item);
-    if (el.type === 'table' && by === 1 && i === list.length - 1) {
+    const add = (bigger: El, item: string) => {
       const s = editor.getState();
       s.begin();
-      s.put([withRow(el)]);
-      return go({ ...target, item: `${el.rows.length},0` });
+      s.put([bigger]);
+      go({ id: el.id, field: el.type === 'table' ? 'cell' : 'title', item });
+    };
+    if (by === 1 && i === list.length - 1) {
+      if (el.type === 'table') return add(withRow(el), `${el.rows.length},0`);
+      if (el.type === 'timeline') {
+        const next = withMilestone(el, el.items.at(-1)?.id ?? null);
+        // Narrower milestones may need more lines.
+        return add(fitted(next.el, lang), next.id);
+      }
     }
     go(i < 0 ? null : list[i + by]);
   };
@@ -220,16 +249,24 @@ function enlarge(editor: EditorApi, target: EditingTarget) {
   s.zoomAt(COMFORTABLE / (block.size * s.camera.z), { x: (c.x - s.camera.x) * s.camera.z, y: (c.y - s.camera.y) * s.camera.z });
 }
 
-/** Moves the board when the text is under the keyboard of a phone or outside the window. */
-function reveal(editor: EditorApi, field: HTMLElement) {
+/**
+ * Moves the board when the text is under the keyboard of a phone or outside the
+ * window. Of a text that does not fit, its beginning is shown, and while
+ * somebody is typing at its end, that end.
+ */
+function reveal(editor: EditorApi, field: HTMLTextAreaElement, typed: boolean, loose: boolean) {
   const vv = window.visualViewport;
   const r = field.getBoundingClientRect();
   const margin = 12;
   const area = { l: vv?.offsetLeft ?? 0, t: vv?.offsetTop ?? 0, w: vv?.width ?? window.innerWidth, h: vv?.height ?? window.innerHeight };
-  /** Distance to move; when it does not fit, its beginning counts. */
-  const off = (from: number, to: number, lo: number, hi: number) => (from < lo ? from - lo : to > hi ? Math.min(to - hi, from - lo) : 0);
-  const dx = off(r.left, r.right, area.l + margin, area.l + area.w - margin);
-  const dy = off(r.top, r.bottom, area.t + margin, area.t + area.h - margin);
+  const atEnd = typed && field.selectionEnd === field.value.length;
+  /** Distance to move. `far`: when it does not fit, the right or lower edge counts instead of the left or upper one. */
+  const off = (from: number, to: number, lo: number, hi: number, far: boolean) => {
+    if (to - from > hi - lo) return far ? to - hi : from - lo;
+    return from < lo ? from - lo : to > hi ? to - hi : 0;
+  };
+  const dx = off(r.left, r.right, area.l + margin, area.l + area.w - margin, (atEnd && loose) !== (field.dir === 'rtl'));
+  const dy = off(r.top, r.bottom, area.t + margin, area.t + area.h - margin, atEnd);
   if (!dx && !dy) return;
   const { camera: c, setCamera } = editor.getState();
   setCamera({ x: c.x + dx / c.z, y: c.y + dy / c.z, z: c.z });

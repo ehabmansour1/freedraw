@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { accountState } from '@/sync/account';
 import type { RecoveryState } from '@/server/recovery';
 import { askRecovery } from './ask';
 import { isCancelled, type AuthFailure } from './auth-messages';
+import { noteReminder, recoveryKey } from './reminders';
 import { useLoaded } from './use-loaded';
 import { useRecentSignIn } from './useRecentSignIn';
 
@@ -12,9 +14,19 @@ export function useRecovery() {
   const recent = useRecentSignIn();
   const { answer, reload } = useLoaded(() => askRecovery<RecoveryState>('GET'));
   const [code, setCode] = useState<string | null>(null);
+  const state = answer?.data ?? null;
+  /** Nothing but the password leads into the account. null as long as nobody knows. */
+  const needed = state && state.createdAt === null && state.passkeys === 0;
+
+  // Also when the code is made on the account page: the list of boards must not remind anybody then.
+  useEffect(() => {
+    const { account } = accountState();
+    if (account && needed !== null) noteReminder(recoveryKey(account.id), needed);
+  }, [needed]);
 
   return {
-    state: answer?.data ?? null,
+    state,
+    needed,
     /** The new code, to be shown once with RecoveryCode. */
     code,
     done: () => {

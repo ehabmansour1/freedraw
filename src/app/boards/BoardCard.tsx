@@ -9,6 +9,7 @@ import { formatAgo, useI18n } from '@/i18n';
 import { counted, DAYS } from '@/site/count';
 import { drawing } from '@/site/drawing';
 import { renameBoard, TRASH_DAYS, type BoardItem } from '@/sync/boards';
+import { hasPhoto } from './has-photo';
 import { daysLeft } from './sorting';
 import { boardPath, type BoardActions } from './use-board-actions';
 import s from './BoardCard.module.css';
@@ -124,9 +125,25 @@ function Picture({ board, seed }: { board: BoardItem; seed: number }) {
       }),
     [board.id, seed],
   );
-  // eslint-disable-next-line @next/next/no-img-element -- a small picture from memory or from our own cache
-  if (board.thumb) return <img src={board.thumb} alt="" loading="lazy" decoding="async" draggable={false} />;
+  if (board.thumb) return <Thumb src={board.thumb} />;
   return board.count ? <Sketch els={lines} padding={14} /> : null;
+}
+
+/** Pictures are drawn on white paper. The style sheet gives them the paper of a dark theme, once it is known what they show. */
+function Thumb({ src }: { src: string }) {
+  const [shows, setShows] = useState<'drawing' | 'photo'>();
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a small picture from memory or from our own cache
+    <img
+      src={src}
+      className={shows && s[shows]}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onLoad={(e) => setShows(hasPhoto(e.currentTarget) ? 'photo' : 'drawing')}
+    />
+  );
 }
 
 function Rename({ board, label, onDone }: { board: BoardItem; label: string; onDone: () => void }) {

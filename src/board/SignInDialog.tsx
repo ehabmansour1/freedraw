@@ -2,13 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Dialog, Spinner, toast } from '@/components';
+import { Dialog, Spinner } from '@/components';
 import { SignForm } from '@/app/login/SignForm';
 import { useI18n } from '@/i18n';
-import { BOARDS_OBJECT, counted } from '@/site/count';
 import { accountState, refreshAccount } from '@/sync/account';
-import { claimDeviceBoards } from '@/sync/boards';
 import type { SyncHandle } from '@/sync/session';
+import { welcomeBoards } from './guest-boards';
 import s from './board.module.css';
 
 export interface SignInDialogProps {
@@ -16,12 +15,15 @@ export interface SignInDialogProps {
   /** Somebody was signed in here and the session ran out. */
   expired: boolean;
   handle: SyncHandle;
+  /** Signed in, and the board is where it belongs. */
+  onDone: () => void;
   onClose: () => void;
 }
 
 /** Signing in over the board: the drawing stays where it is and is sent afterwards. */
-export function SignInDialog({ boardId, expired, handle, onClose }: SignInDialogProps) {
-  const { t } = useI18n();
+export function SignInDialog({ boardId, expired, handle, onDone, onClose }: SignInDialogProps) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const router = useRouter();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
@@ -33,15 +35,14 @@ export function SignInDialog({ boardId, expired, handle, onClose }: SignInDialog
   const done = async () => {
     setBusy(true);
     const before = accountState().account;
-    // Boards of guests come along, among them perhaps this one.
     await handle.flush();
-    const moved = await claimDeviceBoards().catch(() => 0);
     const { account } = await refreshAccount();
-    if (moved) toast(t(`نقلنا ${counted(moved, 'ar', BOARDS_OBJECT)} إلى حسابك`, `Moved ${counted(moved, 'en', BOARDS_OBJECT)} to your account`), { tone: 'ok' });
+    // Whoever signs in from a guest board wants this one in the account, whatever else was drawn here.
+    await welcomeBoards(i18n, { isNew: mode === 'up', meant: handle.state.place === 'device' ? boardId : undefined });
     // Somebody else signed in, and this board is not theirs.
     if (before && account && before.id !== account.id && handle.state.place === 'account') return router.replace('/boards');
     await handle.flush();
-    onClose();
+    onDone();
   };
 
   /** The form links to its own page for the other way in. Here both stay over the board. */

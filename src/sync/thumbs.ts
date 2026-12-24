@@ -1,5 +1,5 @@
 import { paintScene } from '@/engine/canvas';
-import { loadFonts } from '@/engine/text';
+import { loadFonts, rareFontsIn } from '@/engine/text';
 import type { Box, Lang, Scene } from '@/engine/types';
 import { canvasBlob } from '@/export/raster';
 import { loadImages, subset, viewOf } from '@/export/view';
@@ -39,7 +39,7 @@ export function thumbBox(content: Box, lang: Lang): Box {
 export async function drawThumb(scene: Scene): Promise<Blob | null> {
   const part = subset(scene);
   if (!part.elements.length) return null;
-  const [images] = await Promise.all([loadImages(part), loadFonts()]);
+  const [images] = await Promise.all([loadImages(part), loadFonts(rareFontsIn(part.elements))]);
   const lang = scene.settings.baseLang;
   const { els, ctx, box, paper } = viewOf(part, { lang, theme: 'light', scale: 1 });
   const view = thumbBox(box, lang);

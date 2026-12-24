@@ -46,7 +46,7 @@ export function Canvas() {
       {/* The drawing comes first: the change of language slides this canvas. */}
       <canvas ref={scene} className={styles.sheet} aria-hidden />
       <canvas ref={overlay} className={styles.sheet} aria-hidden />
-      <TextEditor />
+      <TextEditor board={board} />
       <Announcer />
     </div>
   );

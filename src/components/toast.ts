@@ -21,6 +21,8 @@ export interface Question {
   cancel?: string;
   /** Red button, and the focus starts on Cancel. */
   danger?: boolean;
+  /** The focus starts on Cancel, for a question that may meet an Enter meant for something else. */
+  careful?: boolean;
 }
 
 interface Pending extends Question {

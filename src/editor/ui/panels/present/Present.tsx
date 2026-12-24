@@ -5,6 +5,8 @@ import { cx } from '@/components';
 import { contentBox, frames } from '@/editor/actions';
 import { useEditor, useEditorApi } from '@/editor/context';
 import { els, type Mode } from '@/editor/store';
+import { follow } from '@/editor/tools/follow';
+import { pointedAt } from '@/editor/tools/pick';
 import { showBoardIn } from '@/editor/ui/shell/flip';
 import { useI18n } from '@/i18n';
 import { glide } from '../shared/camera';
@@ -27,6 +29,9 @@ export interface Before {
   /** The presentation starts at the slide that is selected, or that holds what is selected. */
   selection: string[];
 }
+
+/** How far from a line or an edge the mouse still points at it, in CSS pixels. */
+const REACH = 5;
 
 const TOOLS: Record<string, PresentTool> = { KeyK: 'laser', KeyP: 'pen', KeyS: 'spotlight', KeyC: 'curtain' };
 
@@ -78,14 +83,20 @@ export function Present({ before }: { before: () => Before }) {
   useEffect(() => {
     const { camera, viewLang } = editor.getState();
     const focused = document.activeElement;
+    // Whoever came with the keyboard goes on from the board when the menu that was used is gone.
+    const byKeys = !!focused?.matches(':focus-visible');
+    const page = root.current!.parentElement!;
+    follow(editor, null);
     stage.current?.focus({ preventScroll: true });
-    const release = takeScreen(root.current!.parentElement!, s.cover, () => now.current.exit());
+    const release = takeScreen(page, s.cover, () => now.current.exit());
     return () => {
       release();
+      follow(editor, null);
       // The editor is found again as it was left.
       editor.getState().setViewLang(viewLang);
       editor.getState().setCamera(camera);
-      if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
+      const back = focused?.isConnected ? focused : byKeys && page.querySelector('[role=application]');
+      if (back instanceof HTMLElement) back.focus({ preventScroll: true });
     };
   }, [editor]);
 
@@ -101,6 +112,11 @@ export function Present({ before }: { before: () => Before }) {
     pans() {
       const { camera, viewport } = editor.getState();
       return !framed || !slide || !restsOn(camera, cameraOfSlide(slide, viewport));
+    },
+    point(at) {
+      const st = editor.getState();
+      const { x, y, z } = st.camera;
+      follow(editor, at && pointedAt(st, { x: x + at.x / z, y: y + at.y / z }, REACH / z, { locked: true }));
     },
   });
 

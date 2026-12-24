@@ -16,10 +16,11 @@ const size = num(-FAR, FAR);
 const count = z.int().min(0);
 const flag = z.boolean();
 
-export const ID = /^[A-Za-z0-9_-]{1,40}$/;
+/** Ids are keys of plain objects in the browser, where "constructor" would find something that is no element. */
+const notBuiltIn = (s: string) => !(s in {});
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).refine(notBuiltIn);
 /** Content hashes may be a full SHA-256 in hex. */
-export const FILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const id = z.string().regex(ID);
+export const fileId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).refine(notBuiltIn);
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const text = z.string().max(MAX_TEXT);
 const bi = z.object({ ar: text, en: text }) satisfies z.ZodType<Bi>;
@@ -139,7 +140,7 @@ const line = z.object({
 
 const frame = z.object({ ...base, type: z.literal('frame'), title: bi });
 
-const image = z.object({ ...base, type: z.literal('image'), fileId: z.string().regex(FILE_ID), alt: bi });
+const image = z.object({ ...base, type: z.literal('image'), fileId, alt: bi });
 
 const legend = z.object({ ...base, type: z.literal('legend') });
 

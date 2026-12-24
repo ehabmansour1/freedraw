@@ -8,6 +8,8 @@ export interface StageCalls {
   swipe(dx: number): void;
   /** True when dragging moves the board instead of turning the slide. */
   pans(): boolean;
+  /** Where the mouse rests on the slide, or null when it has left. */
+  point(at: Pt | null): void;
 }
 
 const TAP = 8;
@@ -51,7 +53,10 @@ export function useStage(ref: RefObject<HTMLElement | null>, editor: Editor, cal
     };
     const onMove = (e: PointerEvent) => {
       const before = down.get(e.pointerId);
-      if (!before) return;
+      if (!before) {
+        if (e.pointerType !== 'touch') latest.current.point(local(e));
+        return;
+      }
       const p = local(e);
       if (down.size === 2) {
         const was = span();
@@ -76,6 +81,7 @@ export function useStage(ref: RefObject<HTMLElement | null>, editor: Editor, cal
       if (!moved) latest.current.tap(e.pointerType);
       else if (Math.abs(dx) > SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) latest.current.swipe(dx);
     };
+    const onLeave = () => latest.current.point(null);
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) editor.getState().zoomAt(Math.exp(-e.deltaY * WHEEL), local(e));
@@ -86,12 +92,14 @@ export function useStage(ref: RefObject<HTMLElement | null>, editor: Editor, cal
     stage.addEventListener('pointermove', onMove);
     stage.addEventListener('pointerup', onUp);
     stage.addEventListener('pointercancel', onUp);
+    stage.addEventListener('pointerleave', onLeave);
     stage.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       stage.removeEventListener('pointerdown', onDown);
       stage.removeEventListener('pointermove', onMove);
       stage.removeEventListener('pointerup', onUp);
       stage.removeEventListener('pointercancel', onUp);
+      stage.removeEventListener('pointerleave', onLeave);
       stage.removeEventListener('wheel', onWheel);
     };
   }, [ref, editor]);

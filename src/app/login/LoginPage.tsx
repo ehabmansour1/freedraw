@@ -3,14 +3,13 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { isNewAccount, welcomeBoards } from '@/board/guest-boards';
 import { LinkButton, Spinner, toast } from '@/components';
 import { useI18n } from '@/i18n';
 import { signIn, useSession } from '@/lib/auth-client';
 import { ask } from '@/site/ask';
-import { counted, BOARDS_OBJECT } from '@/site/count';
 import { HOME, nextPath, type LoginMode } from '@/site/next-path';
 import { RecoveryCode } from '@/site/RecoveryCode';
-import { claimDeviceBoards } from '@/sync/boards';
 import { LoginFrame } from './LoginFrame';
 import { RecoverForm } from './RecoverForm';
 import { ResetForm } from './ResetForm';
@@ -22,9 +21,12 @@ const MODES: readonly string[] = ['up', 'recover', 'reset'] satisfies LoginMode[
 
 /** Pages that make no sense without an account. */
 const NEEDS_ACCOUNT = /^\/account(?:[/?#]|$)/;
+/** A board that somebody signs in from wants to go along, which its own page sees to by coming here. */
+const BOARD = /^\/d\/([A-Za-z0-9_-]{1,40})(?:[/?#]|$)/;
 
 export function LoginPage() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const router = useRouter();
   const query = useSearchParams();
   const { data: session } = useSession();
@@ -37,21 +39,20 @@ export function LoginPage() {
   const asked = query.get('mode') ?? '';
   const mode = (MODES.includes(asked) ? asked : 'in') as LoginMode;
   const next = nextPath(query.get('next'));
+  const meant = BOARD.exec(next)?.[1];
   // A mailed link works on a device that is still signed in, too.
   const stay = mode === 'reset' || code !== null;
 
-  const enter = async () => {
+  const enter = async (isNew: boolean) => {
     if (entered.current) return;
     entered.current = true;
     setEntering(true);
-    // Boards that cannot be moved now stay on the device and are moved by a later sync.
-    const moved = await claimDeviceBoards().catch(() => 0);
-    if (moved) toast(t(`نقلنا ${counted(moved, 'ar', BOARDS_OBJECT)} إلى حسابك`, `Moved ${counted(moved, 'en', BOARDS_OBJECT)} to your account`), { tone: 'ok' });
+    await welcomeBoards(i18n, { isNew, meant });
     router.replace(next);
   };
 
   /** Also runs for people who come here signed in, and on the way back from Google. */
-  const onSession = useEffectEvent(() => void enter());
+  const onSession = useEffectEvent(() => void enter(session !== null && isNewAccount(session)));
   const ready = session !== null && !stay;
   useEffect(() => {
     if (ready) onSession();
@@ -79,7 +80,7 @@ export function LoginPage() {
   return (
     <>
       <LoginFrame
-        aside={mode === 'in' || mode === 'up' ? <WaitingBoards /> : undefined}
+        aside={mode === 'in' || mode === 'up' ? <WaitingBoards mode={mode} meant={meant} /> : undefined}
         below={
           <div className={s.below}>
             <LinkButton href={guestPath} variant="ghost">
@@ -103,7 +104,7 @@ export function LoginPage() {
             }}
           />
         ) : (
-          <SignForm mode={mode} next={next} email={email} onEmail={setEmail} onDone={() => void enter()} />
+          <SignForm mode={mode} next={next} email={email} onEmail={setEmail} onDone={() => void enter(mode === 'up')} />
         )}
       </LoginFrame>
       <RecoveryCode code={code} email={email} onDone={() => setCode(null)} />

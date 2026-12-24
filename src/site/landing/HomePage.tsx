@@ -59,7 +59,7 @@ export function HomePage({ lang }: { lang: Lang }) {
     <>
       {/* Escaped, so that no text could ever end the script early. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(facts).replaceAll('<', '\\u003c') }} />
-      <Landing />
+      <Landing title={TITLE} />
     </>
   );
 }

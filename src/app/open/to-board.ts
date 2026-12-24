@@ -1,17 +1,21 @@
-import type { Lang, Pt } from '@/engine/types';
+import type { Bi, Lang, Pt } from '@/engine/types';
 import type { ImportProblem } from '@/export';
 import type { Shared } from '@/pwa/shared';
 
 /** Turns files and shared content into boards. Everything heavy is loaded when there is something to open. */
 
 const withoutEnding = (name: string) => name.replace(/\.[^.]+$/, '');
-const isPicture = (file: File) => file.type.startsWith('image/');
+export const isPicture = (file: File) => file.type.startsWith('image/');
 
 export type Problem = ImportProblem | 'storage';
 
 /** An ImportError says itself what is wrong with a file. Anything else happened while saving the board. */
 export const problemOf = (error: unknown): Problem =>
   error instanceof Error && 'problem' in error ? (error.problem as ImportProblem) : 'storage';
+
+/** Some files come with a reason of their own, such as a PDF with a password. */
+export const detailOf = (error: unknown): Bi | undefined =>
+  error instanceof Error && 'detail' in error ? (error.detail as Bi | undefined) : undefined;
 
 /** One board per file. A picture made by freedraw brings its board along. */
 export async function boardFromFile(file: File): Promise<string> {

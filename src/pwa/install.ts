@@ -20,7 +20,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => saved.set(null));
 }
 
-const isInstalled = () =>
+export const isInstalled = () =>
   matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true);
 
 /** iPads call themselves Macs, but no Mac has a touch screen. */

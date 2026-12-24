@@ -37,7 +37,7 @@ export function Diagram({ onClose }: { onClose: () => void }) {
     <Dialog
       open
       onClose={onClose}
-      title={t('نص إلى مخطط', 'Text to diagram')}
+      title={t('مخطط من نص', 'Diagram from text')}
       size="l"
       className={s.dialog}
       footer={

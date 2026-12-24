@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { nextPoll, pushDelay, retryDelay, type Moment } from '@/sync/pace';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { request } from '@/sync/api';
+import { nextPoll, pushDelay, retryDelay, type Moment, type Unsent } from '@/sync/pace';
 import { saveStatus, troubleOf, type NetState } from '@/sync/status';
 import { thumbBox } from '@/sync/thumbs';
 
@@ -9,33 +10,76 @@ const MINUTE = 60 * SECOND;
 describe('how often the server is asked', () => {
   const now = 1_800_000_000_000;
   const poll = (change: Partial<Moment>) =>
-    nextPoll({ now, role: 'edit', shareMode: 'edit', company: false, pointing: false, others: 0, local: now, awake: now, ...change });
+    nextPoll({ now, role: 'edit', shareMode: 'edit', others: 0, pointing: false, heard: 0, local: now, awake: now, ...change });
 
   it('is never for a private board, which nobody else can change', () => {
     expect(poll({ role: 'owner', shareMode: 'off' })).toBeNull();
   });
 
   it('follows how lively the board is', () => {
-    expect(poll({ others: now - SECOND })).toBe(1.5 * SECOND);
-    expect(poll({ others: now - 20 * SECOND })).toBe(5 * SECOND);
-    expect(poll({ others: now - 10 * MINUTE })).toBe(8 * SECOND);
-    expect(poll({ others: now - 10 * MINUTE, company: true, pointing: true })).toBe(1.5 * SECOND);
-    expect(poll({ others: now - 10 * MINUTE, pointing: true })).toBe(8 * SECOND);
+    expect(poll({ heard: now - SECOND })).toBe(1.5 * SECOND);
+    expect(poll({ heard: now - 20 * SECOND })).toBe(5 * SECOND);
+    expect(poll({ heard: now - 10 * MINUTE })).toBe(8 * SECOND);
+    expect(poll({ heard: now - 10 * MINUTE, others: 1, pointing: true })).toBe(1.5 * SECOND);
+    expect(poll({ heard: now - 10 * MINUTE, pointing: true })).toBe(8 * SECOND);
+  });
+
+  it('gets rarer for everybody in a crowd, but not in a small group', () => {
+    const lively = (others: number) => poll({ others, heard: now, pointing: true });
+    expect(lively(5)).toBe(1.5 * SECOND);
+    expect(lively(11)).toBe(3 * SECOND);
+    expect(lively(29)).toBe(7.5 * SECOND);
+    expect(lively(49)).toBe(8 * SECOND);
   });
 
   it('stops when everybody is away', () => {
     const away = now - 5 * MINUTE;
-    expect(poll({ local: away, awake: away, others: away })).toBeNull();
-    expect(poll({ local: away, awake: away, others: now - MINUTE })).toBe(8 * SECOND);
+    expect(poll({ local: away, awake: away, heard: away })).toBeNull();
+    expect(poll({ local: away, awake: away, heard: now - MINUTE })).toBe(8 * SECOND);
     expect(poll({ role: 'view', awake: away })).toBe(15 * SECOND);
     expect(poll({ role: 'view', awake: now - 11 * MINUTE })).toBeNull();
   });
 });
 
-it('sends shortly after the last change, but does not wait for the end of a long one', () => {
-  expect(pushDelay(5000, 5000)).toBe(800);
-  expect(pushDelay(7500, 5000)).toBe(500);
-  expect(pushDelay(9000, 5000)).toBe(0);
+describe('when changes are sent', () => {
+  const first = 1_800_000_000_000;
+  const delay = (after: number, change: Partial<Unsent> = {}) => pushDelay({ now: first + after, first, shareMode: 'edit', others: 1, ...change });
+
+  it('is shortly after the last one, but not only at the end of a long drawing', () => {
+    expect(delay(0)).toBe(800);
+    expect(delay(2500)).toBe(500);
+    expect(delay(4000)).toBe(0);
+  });
+
+  it('can wait on a private board, because this device has them already', () => {
+    expect(delay(0, { shareMode: 'off', others: 0 })).toBe(8 * SECOND);
+    expect(delay(15 * SECOND, { shareMode: 'off', others: 0 })).toBe(5 * SECOND);
+    expect(delay(25 * SECOND, { shareMode: 'off', others: 0 })).toBe(0);
+  });
+
+  it('is rarer in a crowd, where nobody asks more often either', () => {
+    expect(delay(0, { others: 29 })).toBe(4 * SECOND);
+    expect(delay(5 * SECOND, { others: 29 })).toBe(3 * SECOND);
+  });
+});
+
+describe('how long a request may take', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const limitFor = async (o: Parameters<typeof request>[2]) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+    const limit = vi.spyOn(AbortSignal, 'timeout');
+    await request('POST', 'http://localhost/api', o);
+    return limit.mock.calls.at(-1)![0];
+  };
+
+  it('grows with what has to go up, so that a slow line gets a large push through', async () => {
+    expect(await limitFor({})).toBe(30 * SECOND);
+    expect(await limitFor({ body: 'ab' })).toBe(31 * SECOND);
+    // One push of the largest size at 200 kbit/s needs 40 seconds, in Arabic up to 80.
+    expect(await limitFor({ body: 'ع'.repeat(990_000) })).toBeGreaterThan(80 * SECOND);
+    expect(await limitFor({ bytes: new Uint8Array(1_000_000) })).toBe(130 * SECOND);
+    expect(await limitFor({ bytes: new Blob(['x'.repeat(50_000)]) })).toBe(35 * SECOND);
+  });
 });
 
 it('tries again more and more rarely, at the latest after a good minute', () => {

@@ -6,8 +6,9 @@ import { growFrom, isNode, type Side } from '../actions/connect';
 import { hangs, resolver } from '../actions/units';
 import { els, getEl, type Editor } from '../store';
 import type { CanvasTool, Surface } from '../pointer/surface';
+import { follow } from './follow';
 import { linkAt, openLink } from './links';
-import { hitTop } from './pick';
+import { pointedAt } from './pick';
 import { cursorOf, handleAt, handleOps, insideBox, outlineOps, selectionOf } from './select/box';
 import type { Drag } from './select/drag';
 import { plusAt, plusOps, startPlus, type Plus } from './select/grow';
@@ -111,7 +112,11 @@ export function selectTool(surface: Surface): CanvasTool {
 
   function pressElement(s: State, e: ToolEvent, el: El) {
     const chosen = s.selection.includes(el.id);
-    if (e.clicks === 2 && !e.mods.shift) return begin(e, () => startMove(surface, e.at, e.mods.alt), () => open(state(), e, el));
+    if (e.clicks === 2 && !e.mods.shift) {
+      // Escape between the two presses has let it go again.
+      if (!chosen) s.select(unit(el, e.mods.mod));
+      return begin(e, () => startMove(surface, e.at, e.mods.alt), () => open(state(), e, el));
+    }
     if (el.type === 'line' && onLabel(el, e.at, surface.view())) {
       if (!chosen) s.select([el.id]);
       return begin(e, () => startLabel(surface, el));
@@ -145,7 +150,7 @@ export function selectTool(surface: Surface): CanvasTool {
 
   function pressPaper(s: State, e: ToolEvent) {
     const sel = selectionOf(s);
-    if (e.clicks === 2) return begin(e, () => marquee(surface, e.at, []), () => write(state(), e.at));
+    if (e.clicks === 2) return begin(e, () => marquee(surface, e.at, []), () => startText(surface, e.at));
     const within = sel && !e.mods.shift && sel.list.some((el) => !el.locked) && insideBox(sel, e.at);
     if (within) return begin(e, () => startMove(surface, e.at, e.mods.alt), () => state().select([]));
     const kept = e.mods.shift ? s.selection : [];
@@ -156,15 +161,6 @@ export function selectTool(surface: Surface): CanvasTool {
     begin(e, () => marquee(surface, e.at, kept));
   }
 
-  /** Double click on empty paper: into the shape around it, or a new text. */
-  function write(s: State, at: Pt) {
-    const host = hostOf(s, at);
-    const target = host && textAt(host, at, surface.view());
-    if (!target) return startText(surface, at);
-    s.select([target.id]);
-    surface.edit(target);
-  }
-
   function look(e: ToolEvent) {
     const s = state();
     const coarse = surface.coarse();
@@ -172,7 +168,9 @@ export function selectTool(surface: Surface): CanvasTool {
     const wasOver = hovered;
     const plus = plusUnder(s, e.at);
     hot = plus?.plus.side ?? null;
-    const under = hitTop(s, e.at, surface.reach());
+    const top = pointedAt(s, e.at, surface.reach(), { locked: true });
+    const under = top?.locked ? pointedAt(s, e.at, surface.reach()) : top;
+    follow(editor, top);
     if (!plus) {
       const old = hovered ? getEl(s, hovered) : undefined;
       if (under && isNode(under)) hovered = under.id;
@@ -210,10 +208,11 @@ export function selectTool(surface: Surface): CanvasTool {
 
     down(e) {
       const s = state();
+      follow(editor, null);
       const link = linkAt(s, e.at, px, surface.coarse());
       if (link) return begin(e, () => null, () => openLink(link));
       if (pressHandle(s, e)) return;
-      const el = hitTop(s, e.at, surface.reach());
+      const el = pointedAt(s, e.at, surface.reach());
       if (el) pressElement(s, e, el);
       else pressPaper(s, e);
     },
@@ -246,6 +245,7 @@ export function selectTool(surface: Surface): CanvasTool {
 
     out() {
       hovered = hot = null;
+      follow(editor, null);
       surface.redraw();
     },
 
@@ -259,6 +259,7 @@ export function selectTool(surface: Surface): CanvasTool {
 
     leave() {
       inside = hovered = hot = null;
+      follow(editor, null);
       cursor = 'default';
     },
 
@@ -278,16 +279,6 @@ export function selectTool(surface: Surface): CanvasTool {
       return ops.length ? { ops } : null;
     },
   };
-}
-
-/** The empty middle of an outlined shape belongs to the shape, unless it is a box around other things. */
-function hostOf(s: State, p: Pt): El | null {
-  const resolve = resolver(s);
-  const list = els(s);
-  const host = list.findLast((el) => el.type === 'shape' && !el.locked && boxHit(elBox(el), p));
-  if (!host) return null;
-  const box = elBox(host);
-  return list.some((el) => el !== host && el.type !== 'line' && boxContains(box, elBox(el, resolve))) ? null : host;
 }
 
 /** A box pulled over the paper: selects what lies completely inside it. */

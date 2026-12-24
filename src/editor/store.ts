@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { bakeLine } from '@/engine/connect';
 import { mirrorCamera, mirrored, mirrorEl } from '@/engine/mirror';
 import { DEFAULT_STYLE } from '@/engine/theme';
+import { mergeEl } from '@/sync/merge';
 import type {
   Align, Box, Camera, DocSettings, El, FileData, FontKey, Head, Lang, LineKind, PenMode, Pt,
   Routing, Scene, ShapeKind, Style, Theme,
@@ -122,8 +123,6 @@ export interface EditorActions {
   setBrush(patch: Partial<Brush>): void;
   setCamera(camera: Camera): void;
   zoomAt(factor: number, screen: Pt): void;
-  /** Shows a view-space box, with padding, optionally never above maxZoom. */
-  fit(box: Box, opts?: { padding?: number; maxZoom?: number; widthOnly?: boolean }): void;
   /** z-order of the selection. */
   reorder(ids: string[], to: 'front' | 'back' | 'forward' | 'backward'): void;
   /** Next z key above everything. */
@@ -181,16 +180,29 @@ export function els(s: EditorState): El[] {
   return (c.plain = list);
 }
 
+/** Ids also come from other people, and every plain object already has something called `constructor`. */
+const lookup = (base: Record<string, El>, id: string): El | undefined => (Object.hasOwn(base, id) ? base[id] : undefined);
+
 /** One element in view space. */
 export function getEl(s: EditorState, id: string): El | undefined {
-  const e = s.base[id];
+  const e = lookup(s.base, id);
   if (!e || e.deleted) return undefined;
   return isMirrored(s) ? mirrored(e) : e;
 }
 
+const NONE: El[] = [];
+const selectedCache = new WeakMap<El[], { selection: string[]; list: El[] }>();
+
+/** The selected elements, bottom to top. Remembered, because the tools, the panels and the menus all ask on every change. */
 export const selected = (s: EditorState): El[] => {
+  if (!s.selection.length) return NONE;
+  const all = els(s);
+  const known = selectedCache.get(all);
+  if (known?.selection === s.selection) return known.list;
   const ids = new Set(s.selection);
-  return ids.size ? els(s).filter((e) => ids.has(e.id)) : [];
+  const list = all.filter((e) => ids.has(e.id));
+  selectedCache.set(all, { selection: s.selection, list });
+  return list;
 };
 
 /** The board as a file, a snapshot or an export input (BASE space). */
@@ -260,8 +272,8 @@ export function createEditor(scene?: Scene, init?: Partial<EditorState>): Editor
         if (!cur) return [el];
         const old = from[id];
         if (!old) return [{ ...cur, deleted: false } as El];
-        const changed = (Object.keys({ ...old, ...el }) as (keyof El)[]).filter((k) => old[k] !== el[k]);
-        return [{ ...cur, ...Object.fromEntries(changed.map((k) => [k, el[k]])) } as El];
+        // Merged like any other two copies: cells, rows and milestones of others stay, and a table stays whole.
+        return [{ ...mergeEl(old, el, cur), deleted: old.deleted === el.deleted ? cur.deleted : el.deleted } as El];
       });
       write(next, false);
       const now = get().base;
@@ -322,7 +334,7 @@ export function createEditor(scene?: Scene, init?: Partial<EditorState>): Editor
           const orphan = el.frame && gone.has(el.frame);
           if (!loose && !orphan) continue;
           // Bound ends are computed while drawing, so fix them in place first.
-          const c = { ...(loose && el.type === 'line' ? bakeLine(el, (id) => base[id], (id) => gone.has(id)) : el) } as El;
+          const c = { ...(loose && el.type === 'line' ? bakeLine(el, (id) => lookup(base, id), (id) => gone.has(id)) : el) } as El;
           if (orphan) c.frame = null;
           if (c.type === 'line') {
             if (c.start && gone.has(c.start.id)) c.start = null;
@@ -403,17 +415,6 @@ export function createEditor(scene?: Scene, init?: Partial<EditorState>): Editor
         const { camera: c } = get();
         const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, c.z * factor));
         set({ camera: { x: c.x + p.x / c.z - p.x / z, y: c.y + p.y / c.z - p.y / z, z } });
-      },
-
-      fit(box, o = {}) {
-        const { viewport: v } = get();
-        const pad = o.padding ?? 48;
-        const zw = (v.w - pad * 2) / Math.max(box.w, 1);
-        const zh = (v.h - pad * 2) / Math.max(box.h, 1);
-        const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(o.widthOnly ? zw : Math.min(zw, zh), o.maxZoom ?? 2)));
-        const x = box.x + box.w / 2 - v.w / 2 / z;
-        const y = o.widthOnly ? box.y - pad / z : box.y + box.h / 2 - v.h / 2 / z;
-        set({ camera: { x, y, z } });
       },
 
       reorder(ids, to) {

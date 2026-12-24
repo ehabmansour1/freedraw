@@ -4,8 +4,9 @@ import { sessionEnded } from './account';
 import type { Round } from './link';
 import { keepLock } from './locks';
 import { HELLO_EVERY, nextPoll, pushDelay, retryDelay } from './pace';
-import { sendPictures } from './pictures';
+import { picturesIn, sendPictures } from './pictures';
 import { VANISHED, type Remote, type Stopped } from './remote';
+import { hasWork } from './replica';
 import type { NetState } from './status';
 import type { Changed } from './tab';
 import type { Peer, Presence } from './types';
@@ -52,10 +53,15 @@ export class Speaker {
 
   /** Counts everything new to send, to see whether something came in during a request. */
   private edits = 0;
+  /** Time of the oldest change no request has taken along yet, 0 for none. */
   private firstUnsent = 0;
+  /** Pictures a full board has no room for. Sent again only when somebody asks for it. */
+  private readonly unplaced = new Set<string>();
+  /** How many of them are still on the board. */
+  private missed = 0;
   private failures = 0;
   private local = 0;
-  private others = 0;
+  private heard = 0;
   private awake = Date.now();
   private hello = 0;
   private cursor: Pt | null = null;
@@ -104,13 +110,28 @@ export class Speaker {
     if (mine) this.local = Date.now();
     this.firstUnsent ||= Date.now();
     if (!this.ears.net().unsent) this.ears.setNet({ unsent: true });
-    if (!this.failures && !this.running) this.runIn(pushDelay(Date.now(), this.firstUnsent), false);
+    if (!this.failures && !this.running) this.sendLater();
+  }
+
+  private sendLater() {
+    const { shareMode, peers } = this.ears.net();
+    this.runIn(pushDelay({ now: Date.now(), shareMode, others: peers.length, first: this.firstUnsent }), false);
+    // A device that cannot store it says so when the change itself is stored.
+    if (this.letGo) void this.remote.link.prepare().catch(() => undefined);
+  }
+
+  /** The page closes at this very moment: what waits is sent without looking at the device again. */
+  farewell() {
+    if (this.letGo && !this.ears.net().stop) this.remote.link.farewell();
   }
 
   /** Whatever stopped or paused us may be over. */
   again(): Promise<void> {
     this.failures = 0;
-    if (this.ears.net().stop) this.ears.setNet({ stop: null });
+    this.unplaced.clear();
+    const { stop } = this.ears.net();
+    // Looking never stopped; whether writing is allowed again comes with the answer.
+    if (stop && stop !== 'read_only') this.ears.setNet({ stop: null });
     this.lead();
     return this.run(true);
   }
@@ -141,8 +162,8 @@ export class Speaker {
 
   private poll() {
     const { role, shareMode, peers } = this.ears.net();
-    const { others, local, awake, pointing } = this;
-    return nextPoll({ now: Date.now(), role, shareMode, company: peers.length > 0, pointing, others, local, awake });
+    const { heard, local, awake, pointing } = this;
+    return nextPoll({ now: Date.now(), role, shareMode, others: peers.length, pointing, heard, local, awake });
   }
 
   private runIn(ms: number, ask: boolean) {
@@ -175,6 +196,7 @@ export class Speaker {
   private async exchange(ask: boolean) {
     const { remote } = this;
     const before = this.edits;
+    this.firstUnsent = 0;
     const refused = await remote.create();
     if (refused) return this.refused(refused);
     for (let question = ask; ; question = false) {
@@ -184,15 +206,28 @@ export class Speaker {
         if (round.again) continue;
         return this.refused(round.refusal);
       }
-      this.ears.setNet({ refused: round.refused });
+      this.ears.setNet({ refused: { ...round.refused, limit: round.refused.limit + this.missed } });
       if (round.kind === 'idle') break;
       noteNetwork(true);
       await this.took(round);
       if (!round.more) break;
     }
-    const left = await sendPictures(this.ears.vault(), remote.at);
+    // Changes of somebody who may only look now stay here, and they have to know.
+    const { role } = this.ears.net();
+    if (role === 'view') this.ears.setNet({ stop: (await this.ears.vault().update('unsent', hasWork)) ? 'read_only' : null });
+    const left = await sendPictures(this.ears.vault(), remote.at, this.unplaced);
+    await this.countMissed();
     if (left) return this.refused(left);
     this.succeeded(before);
+  }
+
+  /** A picture that was deleted again is not missed. */
+  private async countMissed() {
+    const { unplaced, missed } = this;
+    const shown = unplaced.size ? await this.ears.vault().update('all', (s) => picturesIn(s.els.values())) : [];
+    this.missed = (shown ?? []).filter((id) => unplaced.has(id)).length;
+    const { refused } = this.ears.net();
+    if (this.missed !== missed) this.ears.setNet({ refused: { ...refused, limit: refused.limit - missed + this.missed } });
   }
 
   private async took({ answer, changed }: Extract<Round, { kind: 'done' }>) {
@@ -200,7 +235,7 @@ export class Speaker {
     const { role, shareMode, peers } = answer;
     const net = this.ears.net();
     const own = new Set(answer.accepted?.elements);
-    if (answer.elements.some((el) => !own.has(el.id)) || !samePeers(peers, net.peers)) this.others = Date.now();
+    if (answer.elements.some((el) => !own.has(el.id)) || !samePeers(peers, net.peers)) this.heard = Date.now();
     this.ears.setNet({ role, shareMode, peers, stop: role === 'view' ? net.stop : null });
     await this.ears.received(changed.ids.length || changed.meta ? changed : null);
   }
@@ -208,10 +243,9 @@ export class Speaker {
   private succeeded(before: number) {
     this.failures = 0;
     const calm = before === this.edits;
-    const { refused } = this.ears.net();
-    this.ears.setNet({ reach: 'ok', unsent: !calm || refused.invalid + refused.limit > 0 });
-    if (!calm) return this.runIn(pushDelay(Date.now(), this.firstUnsent), false);
-    this.firstUnsent = 0;
+    const { refused, stop } = this.ears.net();
+    this.ears.setNet({ reach: 'ok', unsent: !calm || refused.invalid + refused.limit > 0 || stop === 'read_only' });
+    if (!calm) return this.sendLater();
     this.ears.settled();
     this.rest();
   }

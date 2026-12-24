@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { forgetLangs } from '@/board/view-lang';
 import { Button, Dialog, Field } from '@/components';
 import { useI18n } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
@@ -57,6 +58,7 @@ function DeleteForm({ run, onGone }: { run: ReturnType<typeof useRecentSignIn>['
       return setFailure(isCancelled(failure) ? null : failure);
     }
     await Promise.all([forgetAccountBoards({ all: true }), forgetPictures()]);
+    forgetLangs();
     onGone();
   };
 

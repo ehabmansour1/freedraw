@@ -62,6 +62,26 @@ describe('boards from outside', () => {
     storable(els);
   });
 
+  it('opens a board larger than an account takes as a whole, with the newest elements at its end', () => {
+    const image = EVERY_TYPE.find((e) => e.type === 'image')!;
+    const many = [...Array.from({ length: 5_002 }, (_, i) => shape(`s${i}`)), ...Array.from({ length: 250 }, (_, i) => ({ ...image, id: `i${i}` }))];
+    const els = parseScene(board(many))!.elements;
+    expect(els).toHaveLength(many.length);
+    expect(els.filter((e) => ['s5000', 's5001', 'i249'].includes(e.id))).toHaveLength(3);
+  });
+
+  it('knows no ids that every object answers to', () => {
+    const line = EVERY_TYPE.find((e) => e.type === 'line')!;
+    const image = EVERY_TYPE.find((e) => e.type === 'image')!;
+    for (const id of ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty', '__defineGetter__']) {
+      const at = { id, fx: 0.5, fy: 0.5 };
+      const [el, bound] = parseElements([{ ...shape('a'), id, z: 'a0' }, { ...line, id: 'l', z: 'a1', start: at, end: at, frame: id, groups: [id, 'g'] }]);
+      expect(el.id).not.toBe(id);
+      expect(bound).toMatchObject({ start: null, end: null, frame: null, groups: ['g'] });
+      expect(parseElements([{ ...image, fileId: id }])).toEqual([]);
+    }
+  });
+
   it('lets go of shapes and frames that are not there', () => {
     const line = EVERY_TYPE.find((e) => e.type === 'line')!;
     const at = (id: string) => ({ id, fx: 0.5, fy: 0.5 });

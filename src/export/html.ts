@@ -1,9 +1,9 @@
-import { growBox } from '@/engine/geometry';
+import { growBox, outline } from '@/engine/geometry';
 import { opsFor } from '@/engine/render';
 import { fontCss } from '@/engine/render/fonts';
 import { opsToSvg, placeSvg, sceneToSvg } from '@/engine/svg';
 import { loadFonts } from '@/engine/text';
-import type { Box, FileData, Lang, Op, Scene } from '@/engine/types';
+import type { Box, El, FileData, Lang, Op, Scene } from '@/engine/types';
 import { toBase64, utf8 } from './binary';
 import type { ExportOptions } from './options';
 import { mirrorBox, subset, titleIn, viewOf } from './view';
@@ -48,20 +48,45 @@ function pictures(files: Record<string, FileData>) {
   return { ids, defs: defs.join(''), files: shared };
 }
 
+/** Numbers of the elements that lines are attached to, and for every line those at its ends. */
+function connections(els: El[]) {
+  const at = new Map(els.flatMap((el, i) => (el.type === 'line' ? [] : [[el.id, i] as const])));
+  const lines = new Map<string, number[]>();
+  for (const el of els) {
+    if (el.type !== 'line') continue;
+    const ends = [el.start, el.end].flatMap((b) => (b && at.has(b.id) ? [at.get(b.id)!] : []));
+    if (ends.length) lines.set(el.id, ends);
+  }
+  return { lines, nodes: new Set([...lines.values()].flat()) };
+}
+
+/** Where the pointer rests on an element: everywhere inside, though most shapes are empty there. A frame counts at its edge only, as in the editor. */
+function touchArea(el: El): string {
+  const d = outline({ ...el, angle: 0 }).map((p, i) => `${i ? 'L' : 'M'}${num(p.x)} ${num(p.y)}`).join('');
+  return `<path d="${d}Z" fill="none" stroke-width="12" pointer-events="${el.type === 'frame' ? 'stroke' : 'all'}"/>`;
+}
+
 export async function exportHtml(scene: Scene, o: ExportOptions): Promise<Blob> {
   const part = subset(scene, o.ids);
   await loadFonts();
   const { ids, defs, files } = pictures(part.files);
   const views = LANGS.map((lang) => viewOf(part, { ...o, lang, box: o.box && (lang === o.lang ? o.box : mirrorBox(o.box)) }));
   const ops: Op[] = [];
+  const { lines, nodes } = connections(part.elements);
   const drawings = views.map(({ lang, els, ctx }) => {
-    const body = els.map((el) => {
+    const draw = (el: El, under: string) => {
       const list = opsFor(el, ctx);
       const picture = el.type === 'image' && ids.get(el.fileId);
-      if (picture) return placeSvg(el, lang, `<use href="#${picture}" transform="translate(${num(el.x)} ${num(el.y)}) scale(${num(el.w)} ${num(el.h)})"/>`);
+      if (picture) return placeSvg(el, lang, `${under}<use href="#${picture}" transform="translate(${num(el.x)} ${num(el.y)}) scale(${num(el.w)} ${num(el.h)})"/>`);
       ops.push(...list);
       // Its own prefix: a clip path inside the hidden drawing would not clip anything in the visible one.
-      return placeSvg(el, lang, opsToSvg(list, {}, lang));
+      return placeSvg(el, lang, under + opsToSvg(list, {}, lang));
+    };
+    // The same numbers in both languages, so the script needs to know nothing about the board.
+    const body = els.map((el, i) => {
+      const ends = lines.get(el.id);
+      if (ends) return `<g data-ends="${ends.join(' ')}">${draw(el, '')}</g>`;
+      return nodes.has(i) ? `<g data-node="${i}">${draw(el, touchArea(el))}</g>` : draw(el, '');
     });
     return `<g id="draw-${lang}" lang="${lang}"${lang === o.lang ? '' : ' data-off'}>${body.join('')}</g>`;
   });

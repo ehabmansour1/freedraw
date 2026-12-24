@@ -58,6 +58,11 @@
   background: var(--active);
 }
 
+/* The quiet grey of the keys cannot be read on the chalk yellow of the chosen row. */
+.option.active kbd {
+  color: inherit;
+}
+
 .option svg {
   flex: none;
   inline-size: 18px;

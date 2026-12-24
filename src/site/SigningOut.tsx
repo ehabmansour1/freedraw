@@ -3,6 +3,7 @@
 import { CloudUpload, Download, LogOut } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button, Dialog, toast } from '@/components';
+import { forgetLangs } from '@/board/view-lang';
 import { useI18n } from '@/i18n';
 import { signOut } from '@/lib/auth-client';
 import { forgetPictures, useOnline } from '@/pwa';
@@ -41,6 +42,7 @@ export function SigningOut({ onClose }: { onClose: () => void }) {
       return onClose();
     }
     await Promise.all([forgetAccountBoards(), forgetPictures()]);
+    forgetLangs();
     leave();
   };
 

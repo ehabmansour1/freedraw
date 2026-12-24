@@ -28,6 +28,16 @@ const EXTRAS = ['/icons/icon-192.png'];
 const VISITED = /^\/(?:en|privacy|s\/[^/]+)?$/;
 /** Their names change with their content, or they never change at all. */
 const LASTING = /^\/(?:_next\/static|fonts|icons)\//;
+/**
+ * Half a megabyte that few boards use. Not part of the first download: kept when
+ * a board needs them, or when the page says that the line costs nothing.
+ */
+const RARE = [
+  '/fonts/playpen-sans-arabic-arabic-wght-normal.woff2',
+  '/fonts/playpen-sans-arabic-latin-wght-normal.woff2',
+  '/fonts/amiri-arabic-400-normal.woff2',
+  '/fonts/amiri-arabic-700-normal.woff2',
+];
 const PICTURE = /^\/api\/drawings\/[^/]+\/(?:thumb|files\/[^/]+)$/;
 
 const MAX_PICTURES = 400;
@@ -82,6 +92,8 @@ async function install() {
   async function add(path) {
     if (seen.has(path)) return;
     seen.add(path);
+    // Copied from the version before when it has them, so that an update takes no font away.
+    if (RARE.includes(path) && !(await find(path))) return;
     const page = SHELLS.includes(path);
     // Pages are fetched as a stranger sees them, so nothing personal is kept.
     const response = page
@@ -118,13 +130,16 @@ async function activate() {
 self.addEventListener('install', (event) => event.waitUntil(install()));
 self.addEventListener('activate', (event) => event.waitUntil(activate()));
 
+const keep = (paths) => Promise.allSettled(paths.map((path) => lasting(path, path)));
+
 self.addEventListener('message', (event) => {
   const { type, files } = event.data ?? {};
   if (type === 'build') event.ports[0].postMessage(self.BUILD);
   // Only the page decides when, see src/pwa/worker.ts.
   if (type === 'activate') self.skipWaiting();
   // Files that a page loaded before this worker was in charge.
-  if (type === 'keep') event.waitUntil(Promise.allSettled(files.filter((path) => LASTING.test(path)).map((path) => lasting(path, path))));
+  if (type === 'keep') event.waitUntil(keep(files.filter((path) => LASTING.test(path))));
+  if (type === 'rare') event.waitUntil(keep(RARE));
 });
 
 /* ----------------------------------------------------------------- requests */

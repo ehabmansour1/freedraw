@@ -1,13 +1,17 @@
 'use client';
 
 import { Check, Copy, RefreshCw, Share2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, confirmDialog, Dialog, LinkButton, Segmented, Spinner, Tabs, toast } from '@/components';
+import type { Lang } from '@/engine/types';
 import { useI18n } from '@/i18n';
 import { loginPath } from '@/site/next-path';
+import { useAccount } from '@/sync/account';
 import type { Refusal } from '@/sync/api';
 import { changeShare, knownShare, readShare, type Share } from '@/sync/server-side';
 import type { ShareMode } from '@/sync/types';
+import { bringBoard } from './guest-boards';
+import { linkIn } from './link-lang';
 import { qrCode, qrPath } from './qr';
 import { refusalText } from './refusal';
 import s from './share.module.css';
@@ -27,15 +31,23 @@ export interface ShareDialogProps {
 /** Who may open a board through its link, and the ways to pass the link on. */
 export function ShareDialog({ board, onClose, prepare, signIn, onChange }: ShareDialogProps) {
   const { t } = useI18n();
+  const [moved, setMoved] = useState(false);
   return (
     <Dialog open onClose={onClose} title={t('مشاركة اللوحة', 'Share the board')}>
-      {board.place === 'device' ? (
-        <NeedsAccount next={`/d/${board.id}`} signIn={signIn}>
-          {t(
+      {board.place === 'device' && !moved ? (
+        <NeedsAccount
+          boardId={board.id}
+          signIn={signIn}
+          onMoved={() => setMoved(true)}
+          guest={t(
             'هذه اللوحة على جهازك فقط، ولا يصل إليها الرابط. سجّل دخولك لتنتقل إلى حسابك، ثم شاركها مع من تريد.',
             'This board is only on your device, where a link cannot reach it. Sign in to move it to your account, then share it with anyone.',
           )}
-        </NeedsAccount>
+          member={t(
+            'هذه اللوحة على هذا الجهاز فقط، ولا يصل إليها الرابط. انقلها إلى حسابك، ثم شاركها مع من تريد.',
+            'This board is only on this device, where a link cannot reach it. Move it to your account, then share it with anyone.',
+          )}
+        />
       ) : (
         <Sharing board={board} prepare={prepare} onChange={onChange} />
       )}
@@ -43,17 +55,41 @@ export function ShareDialog({ board, onClose, prepare, signIn, onChange }: Share
   );
 }
 
+interface NeedsAccountProps {
+  boardId: string;
+  signIn?: () => void;
+  onMoved?: () => void;
+  /** What an account is good for here. */
+  guest: string;
+  /** The same for somebody who is signed in and left the board on the device, or found it there. */
+  member: string;
+}
+
 /** For everything that is kept in an account. */
-export function NeedsAccount({ next, signIn, children }: { next: string; signIn?: () => void; children: ReactNode }) {
+export function NeedsAccount({ boardId, signIn, onMoved, guest, member }: NeedsAccountProps) {
   const { t } = useI18n();
+  const { account, expired } = useAccount();
+  const [busy, setBusy] = useState(false);
+
+  const move = async () => {
+    setBusy(true);
+    const moved = await bringBoard(boardId);
+    setBusy(false);
+    if (moved) onMoved?.();
+    else toast(t('تعذّر نقل اللوحة إلى حسابك. تحقق من اتصالك ومن أن حسابك لم يبلغ الحد الأقصى من اللوحات، ثم حاول مرة أخرى.', 'The board could not be moved to your account. Check the connection, and that your account has not reached its limit of boards, then try again.'), { tone: 'error' });
+  };
+
   const words = t('تسجيل الدخول', 'Sign in');
+  const inside = account !== null && !expired;
   return (
     <div className={s.account}>
-      <p>{children}</p>
-      {signIn ? (
+      <p>{inside ? member : guest}</p>
+      {inside ? (
+        <Button variant="primary" busy={busy} onClick={() => void move()}>{t('نقلها إلى حسابي', 'Move it to my account')}</Button>
+      ) : signIn ? (
         <Button variant="primary" onClick={signIn}>{words}</Button>
       ) : (
-        <LinkButton variant="primary" href={loginPath('in', next)}>{words}</LinkButton>
+        <LinkButton variant="primary" href={loginPath('in', `/d/${boardId}`)}>{words}</LinkButton>
       )}
     </div>
   );
@@ -65,6 +101,8 @@ function Sharing({ board, prepare, onChange }: Pick<ShareDialogProps, 'board' | 
   const [refused, setRefused] = useState<Refusal | null>(null);
   /** Shown at once; the server confirms it a moment later. */
   const [wanted, setWanted] = useState<ShareMode | null>(null);
+  /** 'own': the one the board was drawn in, or the one a reader has switched it to. */
+  const [opensIn, setOpensIn] = useState<Lang | 'own'>('own');
   /** Quick clicks are sent one after the other, and only the last answer counts. */
   const queue = useRef({ last: 0, before: Promise.resolve() as Promise<unknown> });
   const { id } = board;
@@ -117,7 +155,7 @@ function Sharing({ board, prepare, onChange }: Pick<ShareDialogProps, 'board' | 
   };
 
   const mode = wanted ?? share.mode;
-  const url = share.token && mode !== 'off' ? `${location.origin}/s/${share.token}` : null;
+  const url = share.token && mode !== 'off' ? linkIn(`${location.origin}/s/${share.token}`, opensIn === 'own' ? undefined : opensIn) : null;
   return (
     <div className={s.sharing}>
       <Segmented<ShareMode>
@@ -145,6 +183,19 @@ function Sharing({ board, prepare, onChange }: Pick<ShareDialogProps, 'board' | 
           t('كل من يصله الرابط يرى اللوحة ويغيّر فيها، حتى بدون حساب.', 'Whoever gets the link sees the board and can change it, even without an account.')
         )}
       </p>
+      {url && (
+        <Segmented<Lang | 'own'>
+          showLabel
+          label={t('تُفتح اللوحة', 'The board opens in')}
+          value={opensIn}
+          onChange={setOpensIn}
+          options={[
+            { value: 'own', label: t('بلغتها', 'its own language') },
+            { value: 'ar', label: t('بالعربية', 'Arabic') },
+            { value: 'en', label: t('بالإنجليزية', 'English') },
+          ]}
+        />
+      )}
       {mode !== 'off' &&
         (url ? (
           <Tabs

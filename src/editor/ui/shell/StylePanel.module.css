@@ -15,6 +15,16 @@
   gap: 8px;
 }
 
+/* A small button follows the pictures. */
+.longer {
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+}
+
+.extra.extra {
+  inline-size: 32px;
+  block-size: 32px;
+}
+
 .label,
 .group legend {
   color: var(--text-2);
@@ -78,7 +88,11 @@
 }
 
 .now {
+  overflow: hidden;
+  max-inline-size: 70%;
   color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .statuses {
@@ -110,6 +124,22 @@
 
 .statuses button:focus-visible {
   outline: 3px solid var(--accent);
+}
+
+/* Rows, columns and milestones: always in one line. */
+.parts {
+  display: flex;
+  justify-content: space-between;
+}
+
+.parts > button {
+  flex: 0 1 36px;
+  min-inline-size: 0;
+  block-size: 33px;
+}
+
+.statuses + .parts {
+  margin-block-start: 3px;
 }
 
 @media (hover: hover) {
@@ -144,6 +174,12 @@
   border-block-start: 1px solid var(--line);
 }
 
+/* A locked element has nothing else to show. */
+.rows > .arrange:first-child {
+  padding-block-start: 0;
+  border: 0;
+}
+
 .arrange > div {
   display: flex;
   flex-wrap: wrap;
@@ -159,9 +195,18 @@
   block-size: 18px;
 }
 
-/* Start is on the right while the board is shown in Arabic. */
-.arrange[data-board='ar'] > div:first-child button:nth-child(-n + 3) svg {
-  scale: -1 1;
+/*
+ * On a low window the rest scrolls behind these: they are what people reach for
+ * most. The offset covers the padding of the panel. A phone shows its sheet instead.
+ */
+@media (min-width: 720px) {
+  .arrange {
+    position: sticky;
+    inset-block-end: -11px;
+    margin-block-end: -11px;
+    padding-block-end: 11px;
+    background: var(--island);
+  }
 }
 
 @media (pointer: coarse) {
@@ -175,6 +220,16 @@
 
   .statuses button {
     inline-size: 46px;
+    block-size: 42px;
+  }
+
+  .parts > button {
+    flex-basis: 42px;
+    block-size: 42px;
+  }
+
+  .extra.extra {
+    inline-size: 42px;
     block-size: 42px;
   }
 

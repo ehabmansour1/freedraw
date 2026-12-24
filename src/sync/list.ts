@@ -3,12 +3,13 @@ import { elementText } from '@/server/element-text';
 import { accountState, DEVICE, onAccountChange, scopeOf, sessionEnded } from './account';
 import { api } from './api';
 import { listen, type Message } from './channel';
-import { boardsIn, elementsOf, getThumb, patchBoards, removeBoard } from './idb';
+import { boardsIn, elementsOf, getBoard, getThumb, patchBoards, removeBoard } from './idb';
 import { retryDelay } from './pace';
+import { boardPath } from './pictures';
 import { drawLateThumbs } from './scene';
-import { isLoaded, isPending, isUnsent, newBoard, type StoredBoard } from './slice';
+import { fuller, isLoaded, isPending, isUnsent, newBoard, type StoredBoard } from './slice';
 import type { DrawingMeta } from './types';
-import { claimDeviceBoards, uploadAll } from './upload';
+import { resumeMove, uploadAll } from './upload';
 
 /** The list of boards as the page sees it: from this device at once, then together with the server. */
 
@@ -70,13 +71,21 @@ async function read() {
     const old = guest.filter((b) => b.trashedAt !== null && b.trashedAt < Date.now() - TRASH_DAYS * DAY);
     await Promise.all(old.map((b) => removeBoard(b.key)));
     const own = account ? await boardsIn(scopeOf(account)) : [];
-    const boards = [...own, ...guest.filter((b) => !old.includes(b))].filter((b) => !b.todo.deleted);
+    const boards = together(own, guest.filter((b) => !old.includes(b))).filter((b) => !b.todo.deleted);
     change({ boards, pictures: await readPictures(boards), ready: true });
   } catch {
     // No storage in this browser: there are no boards to show either.
     change({ boards: [], ready: true });
   }
   if (state.found.q) void readTexts();
+}
+
+/** A guest board that is moving to the account is here twice until the move is over. The list shows it once. */
+export function together(own: StoredBoard[], guest: StoredBoard[]): StoredBoard[] {
+  const moving = new Map(guest.map((b) => [b.claim?.id ?? b.id, b]));
+  const twice = own.filter((b) => moving.has(b.id));
+  const hidden = new Set(twice.map((b) => (fuller(b, moving.get(b.id)) === b ? moving.get(b.id) : b)));
+  return [...own, ...guest].filter((b) => !hidden.has(b));
 }
 
 async function readPictures(boards: StoredBoard[]): Promise<ListState['pictures']> {
@@ -112,24 +121,36 @@ let asked = 0;
 let failures = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-/** Fetches the list of the account and sends what waits here. */
-export async function askServer(): Promise<void> {
+/** Brings the list up to date with the account. False when it cannot be had; a guest has only what is here. */
+export async function refreshList(): Promise<boolean> {
   const { account, expired } = accountState();
-  clearTimeout(timer);
-  if (!account || expired) return drawLateThumbs(state.boards);
+  if (!account || expired) {
+    await readDevice();
+    return !account;
+  }
   asked = Date.now();
   const [boards, trash] = await Promise.all(
     ['all', 'trash'].map((view) => api<{ items: DrawingMeta[] }>('GET', `/api/drawings?view=${view}`)),
   );
   const refused = [boards, trash].find((answer) => !answer.ok);
   if (refused && !refused.ok && refused.status === 401) sessionEnded();
+  let taken = false;
   if (boards.ok && trash.ok) {
-    await takeList(scopeOf(account), [...boards.data.items, ...trash.data.items]).catch(() => undefined);
-    await readDevice();
+    taken = await takeList(scopeOf(account), [...boards.data.items, ...trash.data.items]).then(() => true, () => false);
   }
+  await readDevice();
   change({ server: refused ? 'failed' : 'ok' });
-  // Signed in, there should be no guest boards left, unless moving them was interrupted.
-  if (!refused && state.boards.some((b) => b.scope === DEVICE)) await claimDeviceBoards().catch(() => 0);
+  return taken;
+}
+
+/** Fetches the list of the account and sends what waits here. */
+export async function askServer(): Promise<void> {
+  const { account, expired } = accountState();
+  clearTimeout(timer);
+  if (!account || expired) return drawLateThumbs(state.boards);
+  await refreshList();
+  const refused = state.server === 'failed';
+  if (!refused) await resumeMove().catch(() => undefined);
   const sent = !refused && (await uploadAll().catch(() => false));
   await readDevice();
   const waiting = state.boards.some((b) => b.scope !== DEVICE && isPending(b));
@@ -141,18 +162,31 @@ export async function askServer(): Promise<void> {
 
 async function takeList(scope: string, metas: DrawingMeta[]) {
   const known = new Set(metas.map((meta) => meta.id));
-  const gone: string[] = [];
+  const unlisted: StoredBoard[] = [];
   await patchBoards(scope, (boards) => {
     const here = new Map(boards.map((b) => [b.id, b]));
-    // Deleted on another device. Work the server never saw stays and becomes a board again.
-    for (const b of boards) if (!known.has(b.id) && b.remote && !isUnsent(b)) gone.push(b.key);
+    for (const b of boards) if (!known.has(b.id) && mayGo(b)) unlisted.push(b);
     return metas.flatMap((meta) => {
       const old = here.get(meta.id);
       const next = withMeta(old ?? newBoard(scope, meta.id, { remote: true, createdAt: meta.createdAt, updatedAt: meta.updatedAt }), meta);
       return old && JSON.stringify(old) === JSON.stringify(next) ? [] : [next];
     });
   });
-  for (const key of gone) await removeBoard(key);
+  for (const board of unlisted) await removeIfGone(board);
+}
+
+/** Work the server never saw stays and becomes a board again. */
+const mayGo = (b: StoredBoard) => b.remote && !isUnsent(b);
+
+/**
+ * A board the list does not name was deleted on another device, or it was made
+ * while the list was on its way. Only the server can tell the two apart.
+ */
+async function removeIfGone({ key, id }: StoredBoard) {
+  const answer = await api('GET', boardPath({ id }));
+  if (answer.ok || answer.status !== 404) return;
+  const now = await getBoard(key);
+  if (now && mayGo(now)) await removeBoard(key);
 }
 
 /** The server's word, except where this device has a newer one it has not sent yet. */

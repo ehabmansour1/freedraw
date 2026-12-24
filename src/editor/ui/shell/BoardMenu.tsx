@@ -1,14 +1,21 @@
 'use client';
 
-import { AlignHorizontalJustifyCenter, FileText, Layers } from 'lucide-react';
+import { AlignHorizontalJustifyCenter, FileText, Layers, LockOpen } from 'lucide-react';
 import { ContextMenu } from '@/components';
 import { useI18n } from '@/i18n';
 import { PAPERS } from '../../commands/view';
 import { useEditor, useEditorApi, useEditorEnv } from '../../context';
 import { useCanvasMenu } from '../../pointer/menu';
+import { selected, type EditorState } from '../../store';
+import { partEntries } from './part-entries';
 import { menuItems, type MenuEntry } from './use-command';
 
-const ON_ELEMENTS: MenuEntry[] = [
+const LOCK: MenuEntry = 'lock';
+/** The way out has to be found by its name. */
+const UNLOCK: MenuEntry = { id: 'lock', ar: 'فك القفل', en: 'Unlock', icon: <LockOpen />, action: true };
+
+export const onElements = (s: EditorState): MenuEntry[] => [
+  ...partEntries(s), '-',
   'edit-text', 'link', 'badge', '-',
   'cut', 'copy', 'paste', 'duplicate', 'copy-image', '-',
   { id: 'order', ar: 'الترتيب في الطبقات', en: 'Order', icon: <Layers />, items: ['order-front', 'order-forward', 'order-backward', 'order-back'] },
@@ -16,7 +23,7 @@ const ON_ELEMENTS: MenuEntry[] = [
     id: 'align', ar: 'المحاذاة والتوزيع', en: 'Align and distribute', icon: <AlignHorizontalJustifyCenter />,
     items: ['align-start', 'align-center', 'align-end', '-', 'align-top', 'align-middle', 'align-bottom', '-', 'distribute-x', 'distribute-y', 'tidy'],
   },
-  'group', 'ungroup', 'wrap-frame', 'lock', '-', 'fit-selection', '-', 'delete',
+  'group', 'ungroup', 'wrap-frame', selected(s).every((el) => el.locked) ? UNLOCK : LOCK, '-', 'fit-selection', '-', 'delete',
 ];
 
 const ON_PAPER: MenuEntry[] = [
@@ -39,7 +46,7 @@ export function BoardMenu() {
       at={at}
       onClose={close}
       label={some ? t('أوامر المحدد', 'Commands for the selection') : t('أوامر اللوحة', 'Board commands')}
-      items={menuItems(some ? ON_ELEMENTS : ON_PAPER, editor, env, lang, { hideDisabled: true })}
+      items={menuItems(some ? onElements(editor.getState()) : ON_PAPER, editor, env, lang, { hideDisabled: true })}
     />
   );
 }

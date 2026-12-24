@@ -2,7 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Suspense, use, useMemo } from 'react';
+import { Suspense, use, useMemo, type ReactNode } from 'react';
 import { cx } from '@/components/cx';
 import { sceneImages } from '@/editor/ui/panels/shared/images';
 import { Preview } from '@/editor/ui/panels/shared/Preview';
@@ -11,7 +11,7 @@ import { pick } from '@/engine/theme';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/lib/theme';
 import { TEMPLATES, type Template } from '@/templates';
-import { useMounted } from './use-mounted';
+import { Near } from './landing/Near';
 import s from './TemplateStrip.module.css';
 
 const templatePath = (id: string) => `/new?template=${encodeURIComponent(id)}`;
@@ -34,9 +34,9 @@ export function TemplateStrip({ large }: { large?: boolean }) {
       {TEMPLATES.map((template) => (
         <li key={template.id}>
           <Link href={templatePath(template.id)} prefetch={false} className={s.start}>
-            <span className={s.sheet}>
-              <TemplatePicture template={template} />
-            </span>
+            <Sheet>
+              <Picture template={template} />
+            </Sheet>
             {pick(template.name, lang)}
           </Link>
         </li>
@@ -45,17 +45,16 @@ export function TemplateStrip({ large }: { large?: boolean }) {
   );
 }
 
-/** What a template looks like, drawn by the engine when its content has been loaded. */
-function TemplatePicture({ template }: { template: Template }) {
-  // Never on the server: it has no fonts to measure with.
-  if (!useMounted()) return null;
+/** Paper that gets its drawing when it comes near the view: measuring and painting all of them at once would freeze a phone. */
+function Sheet({ children }: { children: ReactNode }) {
   return (
-    <Suspense>
-      <Picture template={template} />
-    </Suspense>
+    <Near className={s.sheet} margin={120}>
+      <Suspense>{children}</Suspense>
+    </Near>
   );
 }
 
+/** What a template looks like, drawn by the engine when its content has been loaded. */
 function Picture({ template }: { template: Template }) {
   const { lang } = useI18n();
   const { theme } = useTheme();

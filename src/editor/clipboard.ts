@@ -1,9 +1,10 @@
 import type { Pt } from '@/engine/types';
 import { topModal } from '@/components/modals';
 import { toast } from '@/components/toast';
+import { ImportError } from '@/export/problem';
 import { fitted } from './actions/sizing';
 import { makeEl } from './actions/make';
-import { insertScene } from './actions/insert';
+import { insertScene, STEP } from './actions/insert';
 import { rehomed } from './actions/units';
 import { offer, type PasteKind } from './clipboard/choice';
 import { isSvg, readPicture } from './clipboard/images';
@@ -68,6 +69,22 @@ const fromTransfer = (data: DataTransfer): Incoming => {
   return { json: data.getData(TYPE) || jsonInHtml(html), html, text: data.getData('text/plain'), files: Array.from(data.files) };
 };
 
+const pasted = new WeakMap<Editor, { at: Pt; times: number }>();
+
+/**
+ * Where the next paste goes. Several in a row without moving the pointer would
+ * lie exactly on top of each other and look like one, so each is a step further
+ * on, like copies made with Ctrl+D.
+ */
+export function pastePoint(editor: Editor): Pt {
+  const at = dropPoint(editor);
+  const last = pasted.get(editor);
+  const times = last && last.at.x === at.x && last.at.y === at.y ? last.times + 1 : 0;
+  pasted.set(editor, { at, times });
+  const by = STEP * times;
+  return { x: at.x + (editor.getState().viewLang === 'ar' ? -by : by), y: at.y + by };
+}
+
 /** Boards from files and from the clipboard are checked by the same importer. */
 async function insertFile(editor: Editor, file: File, at: Pt) {
   const { importAny } = await import('@/export');
@@ -85,8 +102,9 @@ async function placeFiles(editor: Editor, files: File[], at: Pt) {
     else {
       try {
         await insertFile(editor, file, place);
-      } catch {
-        toast(say(`لا يمكن فتح الملف «${file.name}» على اللوحة`, `“${file.name}” cannot be opened on the board`), { tone: 'error' });
+      } catch (error) {
+        const reason = error instanceof ImportError ? error.detail : undefined;
+        toast(reason ? say(reason.ar, reason.en) : say(`لا يمكن فتح الملف «${file.name}» على اللوحة`, `“${file.name}” cannot be opened on the board`), { tone: 'error' });
       }
     }
     place = { x: place.x + 32 / z, y: place.y + 32 / z };
@@ -104,7 +122,7 @@ async function receive(editor: Editor, data: Incoming, at: Pt) {
 
 /** Pastes from a button or menu. Browsers ask for permission here, which Ctrl+V does not need. */
 export async function paste(editor: Editor): Promise<void> {
-  const at = dropPoint(editor);
+  const at = pastePoint(editor);
   try {
     const data: Incoming = { json: null, html: '', text: '', files: [] };
     for (const item of await navigator.clipboard.read()) {
@@ -200,7 +218,7 @@ export function listenClipboard(editor: Editor): () => void {
   const onPaste = (e: ClipboardEvent) => {
     if (busy(e) || !e.clipboardData || !canEdit(editor)) return;
     e.preventDefault();
-    void receiveSafely(editor, fromTransfer(e.clipboardData), dropPoint(editor));
+    void receiveSafely(editor, fromTransfer(e.clipboardData), pastePoint(editor));
   };
   window.addEventListener('copy', onCopy);
   window.addEventListener('cut', onCopy);

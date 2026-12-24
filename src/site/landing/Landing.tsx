@@ -3,9 +3,11 @@
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import { LinkButton } from '@/components/Button';
+import type { Lang } from '@/engine/types';
 import { useI18n } from '@/i18n';
 import { Footer } from '@/site/Footer';
 import { Header } from '@/site/Header';
+import { usePageTitle } from '@/site/use-page-title';
 import { useAccount } from '@/sync/account';
 import { Near } from './Near';
 import s from './Landing.module.css';
@@ -20,8 +22,9 @@ const Sharing = dynamic(() => import('./Sharing').then((m) => m.Sharing), { ssr:
 const TemplateStrip = dynamic(() => import('@/site/TemplateStrip').then((m) => m.TemplateStrip), { ssr: false });
 
 /** The home page, the same in both languages: a sheet of paper one can draw on, then what else the paper can do. */
-export function Landing() {
-  const { t } = useI18n();
+export function Landing({ title }: { title: Record<Lang, string> }) {
+  const { t, lang } = useI18n();
+  usePageTitle(title[lang], { whole: true });
   const { account } = useAccount();
   return (
     <div className={`paper ${s.page}`}>

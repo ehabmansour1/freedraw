@@ -107,6 +107,11 @@
   white-space: nowrap;
 }
 
+/* After the boards it needs room above it too. */
+.grid + .notice {
+  margin-block-start: 24px;
+}
+
 .drop {
   position: fixed;
   inset: 0;
@@ -123,6 +128,20 @@
   border-radius: 24px 18px 26px 16px;
   background: var(--island);
   font: 700 22px/1.6 var(--font-ui);
+}
+
+/* Name and buttons fit into one row with one font and not with another. On phones each has a row
+   of its own, or everything below would jump when the fonts arrive. */
+@media (max-width: 520px) {
+  .top h1,
+  .new,
+  .new > * {
+    flex: 1 1 auto;
+  }
+
+  .top h1 {
+    flex-basis: 100%;
+  }
 }
 
 @media (max-width: 720px) {

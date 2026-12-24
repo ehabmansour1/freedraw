@@ -20,7 +20,8 @@ export const viewport: Viewport = {
   // Light is the default on every device; lib/theme.ts follows the theme somebody chose.
   themeColor: '#ffffff',
   viewportFit: 'cover',
-  interactiveWidget: 'overlays-content',
+  // The keyboard of a phone makes the visible part smaller, not the page: the text editor listens for that.
+  interactiveWidget: 'resizes-visual',
 };
 
 /**

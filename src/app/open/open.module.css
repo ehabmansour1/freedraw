@@ -8,3 +8,21 @@
   pointer-events: none;
   content: '';
 }
+
+/* A row of its own above the buttons. */
+.arrived {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  max-block-size: 30dvh;
+  margin: 0;
+  margin-inline: max(0px, 50% - 26ch);
+  padding: 14px 18px;
+  overflow: auto;
+  border-radius: var(--r-island);
+  background: var(--island);
+  box-shadow: var(--shadow);
+  list-style: none;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: pre-line;
+}

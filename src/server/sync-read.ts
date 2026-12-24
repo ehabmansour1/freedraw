@@ -2,17 +2,27 @@ import { and, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import type { Copy } from '@/sync/types';
 import { boardColumns } from './access';
 import type { Db } from './db';
-import { MAX_PEERS, PAGE_BYTES, PRESENCE_TTL, SNAPSHOT_EVERY } from './limits';
+import { MAX_ACCOUNT_BYTES, MAX_BOARD_BYTES, MAX_PEERS, PAGE_BYTES, PRESENCE_TTL, SNAPSHOT_EVERY } from './limits';
 import { attempt, drawing, element, presence, receipt } from './schema';
+import { elementBytes } from './storage';
 
 /** Every read of the sync route. All of them run inside batches, never alone. */
 
-export const boardId = (which: SQL | undefined) => sql`(select ${drawing.id} from ${drawing} where ${which})`;
+const boardId = (which: SQL | undefined) => sql`(select ${drawing.id} from ${drawing} where ${which})`;
 
 /** Ids travel as one JSON value, because a statement only takes so many parameters. */
 export const idList = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
 
 export const boardOf = (db: Db, which: SQL | undefined) => db.select(boardColumns).from(drawing).where(which);
+
+/** Bytes left on the board and in the account of its owner, below zero when there are too many already. */
+export const spareOf = (db: Db, which: SQL | undefined) =>
+  db
+    .select({ bytes: sql<number>`min(
+      ${MAX_BOARD_BYTES} - (select bytes from ${drawing} where ${which}),
+      ${MAX_ACCOUNT_BYTES} - sum(${drawing.bytes}))` })
+    .from(drawing)
+    .where(eq(drawing.ownerId, sql`(select ${drawing.ownerId} from ${drawing} where ${which})`));
 
 export interface Cursor {
   since: number;
@@ -41,14 +51,13 @@ export function pageOf(db: Db, which: SQL | undefined, { since, after }: Cursor)
   const next = after
     ? and(sql`${element.rev} >= ${from}`, sql`(${element.rev} > ${from} or ${element.id} > ${after})`)
     : gt(element.rev, from);
-  const bytes = sql`length(cast(${element.data} as blob))`;
   const rows = db
     .select({
       id: element.id,
       rev: element.rev,
       deleted: element.deleted,
       data: element.data,
-      before: sql<number>`sum(${bytes}) over (order by ${element.rev}, ${element.id}) - ${bytes}`.as('before'),
+      before: sql<number>`sum(${elementBytes}) over (order by ${element.rev}, ${element.id}) - ${elementBytes}`.as('before'),
       total: sql<number>`count(*) over ()`.as('total'),
     })
     .from(element)
@@ -80,12 +89,14 @@ export interface StoredRow extends Copy {
   id: string;
   deleted: boolean;
   search: string;
+  bytes: number;
 }
 
 export const storedCopies = (db: Db, which: SQL | undefined, ids: string[]) =>
   db
     .select({
       id: element.id, version: element.version, nonce: element.nonce, deleted: element.deleted, search: element.search,
+      bytes: elementBytes,
     })
     .from(element)
     .where(and(eq(element.drawingId, boardId(which)), inArray(element.id, idList(ids))));

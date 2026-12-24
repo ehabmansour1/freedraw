@@ -6,7 +6,7 @@ import { getEl, type EditorState } from '../store';
 
 const TYPES: Record<ElType, [ar: string, en: string]> = {
   shape: ['شكل', 'Shape'],
-  note: ['ملصق', 'Note'],
+  note: ['ملاحظة', 'Note'],
   text: ['نص', 'Text'],
   pen: ['رسم بالقلم', 'Ink'],
   line: ['خط', 'Line'],

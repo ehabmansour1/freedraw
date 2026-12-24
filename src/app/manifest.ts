@@ -55,7 +55,7 @@ const app: MetadataRoute.Manifest & Localized<'name' | 'short_name' | 'descripti
       title: 'title',
       text: 'text',
       url: 'url',
-      files: [{ name: 'files', accept: ['image/png', 'image/jpeg', 'image/webp', '.freedraw'] }],
+      files: [{ name: 'files', accept: ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', '.pdf', '.freedraw'] }],
     },
   },
   // A file opens in a window of its own on a computer and never replaces the board being drawn.

@@ -71,9 +71,16 @@
   list-style: none;
 }
 
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .item {
   display: grid;
-  inline-size: 100%;
+  flex: 1;
+  min-inline-size: 0;
   min-block-size: 44px;
   padding: 6px 11px;
   border: 0;
@@ -99,6 +106,10 @@
 .item.chosen small {
   background: var(--active);
   color: var(--active-ink);
+}
+
+.list .remove {
+  color: var(--text-2);
 }
 
 .preview {

@@ -120,7 +120,10 @@ async function step(world: World, devices: Device[], r: Random, ledger: Ledger, 
   const tab = pick(r, device.tabs);
   const chance = r();
   if (chance < 0.42) draw(tab, r, ledger, rules);
-  else if (chance < 0.56) await device.commit(tab);
+  else if (chance < 0.56) {
+    await device.commit(tab);
+    if (r() < 0.7) await device.link.prepare();
+  }
   else if (chance < 0.62) {
     const news = tab.news.shift();
     if (news) await tab.tab.pull(news);
@@ -129,7 +132,7 @@ async function step(world: World, devices: Device[], r: Random, ledger: Ledger, 
     if (world.letters.length) {
       await world.deliver(Math.floor(r() * world.letters.length), pick(r, ['ok', 'ok', 'ok', 'lost', 'no answer', 'twice']));
     }
-  } else if (chance < 0.965) await device.reload();
+  } else if (chance < 0.965) await device.reload(r() < 0.6);
   else if (chance < 0.975) {
     if (device.tabs.length < 2) await device.open();
   } else if (chance < 0.985) {

@@ -1,6 +1,6 @@
 import type { Bi, Paper } from '@/engine/types';
 import { setTheme, type ThemeChoice } from '@/lib/theme';
-import { contentBox, fitAll, fitSelection, fitWidth } from '../actions';
+import { fitAll, fitSelection, fitWidth } from '../actions';
 import type { Editor } from '../store';
 import { some } from './edit';
 import type { Command, Shortcut } from './types';
@@ -10,19 +10,6 @@ import type { Command, Shortcut } from './types';
 const viewCommand = (id: string, title: Bi, keywords: string, shortcuts: Shortcut[], run: Command['run']): Command => ({
   id, group: 'view', title, keywords, shortcuts, run, viewer: true,
 });
-
-/** Height of the bars at the top, which the first line of a board must not hide behind. */
-const BARS = 74;
-
-/** Fills the width and shows the top of the board, below the bars. */
-export function readFromTop(editor: Editor) {
-  fitWidth(editor);
-  const s = editor.getState();
-  const box = contentBox(editor);
-  if (!box) return;
-  const top = (box.y - s.camera.y) * s.camera.z;
-  if (top < BARS) s.setCamera({ ...s.camera, y: s.camera.y - (BARS - top) / s.camera.z });
-}
 
 export const ZOOM_STEP = 1.2;
 
@@ -50,7 +37,7 @@ export const PAPERS: { value: Paper; name: Bi }[] = [
 
 export const VIEW_COMMANDS: Command[] = [
   viewCommand('fit-all', { ar: 'عرض اللوحة كلها', en: 'Fit all' }, 'ملاءمة كامل zoom whole', [{ code: 'Digit1' }], (editor) => fitAll(editor)),
-  viewCommand('fit-width', { ar: 'ملء العرض', en: 'Fit width' }, 'ملاءمة zoom', [{ code: 'Digit2' }], readFromTop),
+  viewCommand('fit-width', { ar: 'ملء العرض', en: 'Fit width' }, 'ملاءمة zoom', [{ code: 'Digit2' }], (editor) => fitWidth(editor)),
   {
     ...viewCommand('fit-selection', { ar: 'تكبير المحدد', en: 'Zoom to selection' }, 'ملاءمة focus', [{ code: 'Digit3' }], (editor) => fitSelection(editor)),
     enabled: some,

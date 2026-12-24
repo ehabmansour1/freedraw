@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BoardHost } from '@/board/BoardHost';
+import { langOf } from '@/board/link-lang';
 import { I18nProvider } from '@/i18n';
 import { findShare } from '@/server/share';
 
@@ -20,7 +21,7 @@ export default async function Page({ params, searchParams }: Props) {
   const [{ token }, { lang }] = await Promise.all([params, searchParams]);
   const share = await findShare(token);
   if (!share) notFound();
-  const fixed = lang === 'ar' || lang === 'en' ? lang : undefined;
+  const fixed = langOf(lang);
   return (
     <I18nProvider fixed={fixed}>
       <BoardHost boardId={share.id} shareToken={token} embed viewLang={fixed} />

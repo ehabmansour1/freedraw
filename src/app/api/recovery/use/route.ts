@@ -1,6 +1,5 @@
-import { getIP } from 'better-auth/api';
 import { z } from 'zod';
-import { RECOVER_ACCOUNT, RECOVER_ADDRESS, takeAttempt } from '@/server/attempts';
+import { addressOf, clearTries, RECOVER_ACCOUNT, RECOVER_ADDRESS, SIGN_IN, takeAttempt, tryAccount } from '@/server/attempts';
 import { getAuth } from '@/server/auth';
 import { json, readJson, route } from '@/server/http';
 import { recoverAccount } from '@/server/recovery';
@@ -16,12 +15,14 @@ export const POST = route(
   async ({ req }) => {
     const { email, code, password } = await readJson(req, body);
     const { options } = await getAuth();
-    const address = getIP(req, options) ?? 'unknown';
-    const wait = (await takeAttempt(RECOVER_ADDRESS, address)) || (await takeAttempt(RECOVER_ACCOUNT, email));
+    const address = addressOf(req, options);
+    const wait = (await takeAttempt(RECOVER_ADDRESS, address)) || (await tryAccount(RECOVER_ACCOUNT, email, address));
     if (wait) return json({ error: 'too_many', wait }, 429);
     const next = await recoverAccount(email, code, password);
     // Never says which half was wrong, or whether the account exists.
-    return next ? json({ code: next }) : json({ error: 'wrong_code' }, 400);
+    if (!next) return json({ error: 'wrong_code' }, 400);
+    await Promise.all([RECOVER_ACCOUNT, SIGN_IN].map((limit) => clearTries(limit, email, address)));
+    return json({ code: next });
   },
   { anonymous: true },
 );

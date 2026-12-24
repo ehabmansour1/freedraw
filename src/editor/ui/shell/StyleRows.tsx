@@ -1,19 +1,24 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ColorSwatches, cx, Segmented, Slider } from '@/components';
-import { fontStack } from '@/engine/text';
+import { fontStack, loadFonts } from '@/engine/text';
 import { FILLS, STATUS, STATUS_KEYS, STROKES } from '@/engine/theme';
 import type { FillStyle, FontKey, StatusKey } from '@/engine/types';
 import { useI18n } from '@/i18n';
 import { setStatus, setStyle } from '../../actions';
+import { commandById } from '../../commands';
 import { lineBrush, LINES, MARKERS, penBrush, PENS } from '../../commands/tools';
-import { useEditor, useEditorApi } from '../../context';
+import { cellIn, divided, milestoneIn, useTouched } from '../../commands/touched';
+import { useEditor, useEditorApi, useEditorEnv } from '../../context';
 import type { Brush } from '../../store';
+import { lineOf } from '../panels/shared/texts';
 import { paintFill, paintPattern, paintStroke } from './paint';
+import { statusName } from './part-entries';
 import { FillSample, LineSample, PenSample } from './samples';
 import type { StyleValues } from './style-values';
 import { aligns, HEADS, ROUGHNESS, ROUTINGS, STYLES, WIDTHS } from './style-icons';
+import { CommandButton } from './use-command';
 import s from './StylePanel.module.css';
 
 /** The rows of the style panel. Each one shows itself only when it means something. */
@@ -39,14 +44,16 @@ interface ChoiceProps {
   wide?: boolean;
   /** Pictures that point to the left. */
   turned?: boolean;
+  /** A small button at the end of the row. */
+  extra?: ReactNode;
 }
 
 /** A label and a few pictures to choose from. */
-export function Choice({ label, value, options, onChange, wide, turned }: ChoiceProps) {
+export function Choice({ label, value, options, onChange, wide, turned, extra }: ChoiceProps) {
   const { t } = useI18n();
   const known = options.some((o) => o.value === value);
   return (
-    <div className={s.row}>
+    <div className={cx(s.row, !!extra && s.longer)}>
       <span className={s.label} aria-hidden="true">
         {label}
         {value === undefined && <small>{t('متعدد', 'Mixed')}</small>}
@@ -61,6 +68,7 @@ export function Choice({ label, value, options, onChange, wide, turned }: Choice
           onChange={onChange}
         />
       </div>
+      {extra}
     </div>
   );
 }
@@ -71,36 +79,86 @@ function useSteps() {
   return { onStart: () => editor.getState().begin(), onEnd: () => editor.getState().end() };
 }
 
-export function StatusRow({ values }: RowsProps) {
-  const { t, lang } = useI18n();
-  const editor = useEditorApi();
+const useStatusNames = () => {
+  const { lang } = useI18n();
   const names = useEditor((st) => st.settings.statusNames);
+  return (key: StatusKey) => statusName(names, key)[lang] || STATUS[key].name[lang];
+};
+
+/** The six statuses as they look on the board. */
+function Statuses({ now, onPick }: { now: StatusKey | null | undefined; onPick: (key: StatusKey) => void }) {
+  const nameOf = useStatusNames();
+  return (
+    <div className={s.statuses}>
+      {STATUS_KEYS.map((key) => (
+        <button key={key} type="button" title={nameOf(key)} aria-label={nameOf(key)} aria-pressed={now === key} onClick={() => onPick(key)}>
+          <FillSample status={key} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function StatusRow({ values }: RowsProps) {
+  const { t } = useI18n();
+  const editor = useEditorApi();
+  const nameOf = useStatusNames();
   if (!values.has('status')) return null;
   const now = values.get<StatusKey | null>('status');
-  const nameOf = (key: StatusKey) => (names[key] ?? STATUS[key].name)[lang] || STATUS[key].name[lang];
   return (
     <fieldset className={s.group}>
       <legend>
         {t('الحالة', 'Status')}
         <span className={s.now}>{now === undefined ? t('متعدد', 'Mixed') : now ? nameOf(now) : t('بلا حالة', 'None')}</span>
       </legend>
-      <div className={s.statuses}>
-        {STATUS_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            title={nameOf(key)}
-            aria-label={nameOf(key)}
-            aria-pressed={now === key}
-            onClick={() => setStatus(editor, now === key ? null : key)}
-          >
-            <FillSample status={key} />
-          </button>
-        ))}
-      </div>
+      <Statuses now={now} onPick={(key) => setStatus(editor, now === key ? null : key)} />
     </fieldset>
   );
 }
+
+const TABLE_PARTS = ['row-above', 'row-below', 'row-delete', 'column-before', 'column-after', 'column-delete', 'table-header'];
+const TIMELINE_PARTS = ['milestone-before', 'milestone-after', 'milestone-earlier', 'milestone-later', 'milestone-delete'];
+
+/**
+ * Rows, columns and milestones without a right click, for fingers and keys. The
+ * buttons work on the part that was touched last, and the heading says which.
+ */
+export function PartRows() {
+  const { t } = useI18n();
+  const editor = useEditorApi();
+  const env = useEditorEnv();
+  const { el, board } = useEditor((st) => ({ el: divided(st), board: st.viewLang }));
+  useTouched();
+  if (!el) return null;
+  if (el.type === 'table') {
+    const { row, col } = cellIn(el);
+    return (
+      <fieldset className={s.group}>
+        <legend>
+          {t('الخلية', 'Cell')}
+          <span className={s.now}>{t(`الصف ${row + 1}، العمود ${col + 1}`, `Row ${row + 1}, column ${col + 1}`)}</span>
+        </legend>
+        <Parts ids={TABLE_PARTS} />
+      </fieldset>
+    );
+  }
+  const at = milestoneIn(el);
+  const now = el.items.at(at);
+  return (
+    <fieldset className={s.group}>
+      <legend>
+        {t('المحطة', 'Milestone')}
+        <span className={s.now} dir="auto">
+          {(now && lineOf(now.title, board)) || t(`${at + 1} من ${el.items.length}`, `${at + 1} of ${el.items.length}`)}
+        </span>
+      </legend>
+      {now && <Statuses now={now.status} onPick={(key) => void commandById(`milestone-${key}`).run(editor, env)} />}
+      <Parts ids={TIMELINE_PARTS} />
+    </fieldset>
+  );
+}
+
+const Parts = ({ ids }: { ids: string[] }) => <div className={s.parts}>{ids.map((id) => <CommandButton key={id} id={id} />)}</div>;
 
 export function ColorRows({ values }: RowsProps) {
   const { t } = useI18n();
@@ -250,7 +308,12 @@ const SIZES = [
 export function TextRows({ values }: RowsProps) {
   const { t, lang } = useI18n();
   const editor = useEditorApi();
+  /** The font chosen last for each selection. */
+  const wishes = useRef(new Map<string, string>());
   const board = useEditor((st) => st.viewLang);
+  const words = !values.brush && values.types.size === 1 && values.types.has('text');
+  // The left button always aligns to the left, also when the interface reads the other way than the board.
+  const sides = lang === board ? aligns(board) : aligns(board).reverse();
   const letters = t('أبج', 'Abc');
   return (
     <>
@@ -258,7 +321,15 @@ export function TextRows({ values }: RowsProps) {
         <Choice
           wide label={t('الخط', 'Font')} value={values.get<string>('font')}
           options={FONTS.map((f) => ({ ...f, icon: <span className={s.letters} style={{ fontFamily: fontStack(f.value, lang) }}>{letters}</span> }))}
-          onChange={(v) => setStyle(editor, { font: v as FontKey })}
+          // The box is measured with the letters, so they have to be there first. Meant are the elements selected now, and a later choice for them wins.
+          onChange={(v) => {
+            const { selection } = editor.getState();
+            const key = String(selection);
+            wishes.current.set(key, v);
+            void loadFonts([v as FontKey]).then(() => {
+              if (wishes.current.get(key) === v) setStyle(editor, { font: v as FontKey }, selection);
+            });
+          }}
         />
       )}
       {values.has('fontSize') && (
@@ -269,7 +340,11 @@ export function TextRows({ values }: RowsProps) {
         />
       )}
       {values.has('align') && (
-        <Choice label={t('المحاذاة', 'Align')} value={values.get<string>('align')} options={aligns(board)} onChange={(v) => setStyle(editor, { align: v as Brush['align'] })} />
+        <Choice
+          label={t('المحاذاة', 'Align')} value={values.get<string>('align')} options={sides}
+          onChange={(v) => setStyle(editor, { align: v as Brush['align'] })}
+          extra={words && <CommandButton id="underline" className={s.extra} />}
+        />
       )}
     </>
   );

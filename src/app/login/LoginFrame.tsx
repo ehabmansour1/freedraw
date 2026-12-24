@@ -1,10 +1,16 @@
+'use client';
+
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Island, Logo } from '@/components';
+import { useI18n } from '@/i18n';
+import { usePageTitle } from '@/site/use-page-title';
 import s from './login.module.css';
 
 /** The sheet with the logo and one island. Without content it only holds the place. */
 export function LoginFrame({ children, aside, below }: { children?: ReactNode; aside?: ReactNode; below?: ReactNode }) {
+  const { t } = useI18n();
+  usePageTitle(t('تسجيل الدخول', 'Sign in'));
   return (
     <main className={`paper ${s.page}`}>
       <Link href="/" className={s.logo}>

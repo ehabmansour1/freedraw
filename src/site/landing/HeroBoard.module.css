@@ -63,7 +63,8 @@
   }
 
   .origin {
-    inline-size: clamp(94px, 27vw, 150px);
+    /* Any larger and the last box of the drawing would reach under the tools. */
+    inline-size: clamp(94px, 27vw, 130px);
   }
 
   .tools {

@@ -81,9 +81,10 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2)
 
 /**
  * Moves the camera to `to`. Any other camera change on the way, such as the
- * reader scrolling, wins and ends the flight. `done` runs only on arrival.
+ * reader scrolling, wins and ends the flight, and so does the next flight.
+ * `done` runs only on arrival, and `lost` only when something else came first.
  */
-export function glide(editor: Editor, to: Camera, o: { ms?: number; done?: () => void } = {}): () => void {
+export function glide(editor: Editor, to: Camera, o: { ms?: number; done?: () => void; lost?: () => void } = {}): () => void {
   running.get(editor)?.();
   const { camera: from, viewport } = editor.getState();
   if (calm() || viewport.w < 2) {
@@ -98,11 +99,15 @@ export function glide(editor: Editor, to: Camera, o: { ms?: number; done?: () =>
   let frame = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
-    if (running.get(editor) === stop) running.delete(editor);
+    if (running.get(editor) === beaten) running.delete(editor);
+  };
+  const beaten = () => {
+    stop();
+    o.lost?.();
   };
   const step = (now: number) => {
     start ||= now;
-    if (editor.getState().camera !== last) return stop();
+    if (editor.getState().camera !== last) return beaten();
     const t = Math.min(1, (now - start) / ms);
     last = path.at(ease(t));
     editor.getState().setCamera(last);
@@ -113,7 +118,7 @@ export function glide(editor: Editor, to: Camera, o: { ms?: number; done?: () =>
     }
   };
   frame = requestAnimationFrame(step);
-  running.set(editor, stop);
+  running.set(editor, beaten);
   return stop;
 }
 

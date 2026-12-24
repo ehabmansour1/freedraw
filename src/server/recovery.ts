@@ -1,6 +1,5 @@
 import { randomInt } from 'node:crypto';
 import { and, count, eq, exists, sql } from 'drizzle-orm';
-import { clearAttempts, RECOVER_ACCOUNT, SIGN_IN } from './attempts';
 import { getAuth } from './auth';
 import { getDb } from './db';
 import { account, passkey, recovery, session, user } from './schema';
@@ -100,6 +99,5 @@ export async function recoverAccount(email: string, typed: string, newPassword: 
       id: crypto.randomUUID(), accountId: userId, providerId: 'credential', userId, password, createdAt: now, updatedAt: now,
     });
   }
-  await Promise.all([clearAttempts(RECOVER_ACCOUNT, email), clearAttempts(SIGN_IN, email)]);
   return code;
 }

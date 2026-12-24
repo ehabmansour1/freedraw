@@ -1,12 +1,18 @@
 'use client';
 
-import { useEffect } from 'react';
-import { Button, LinkButton } from '@/components';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Button, LinkButton, toast } from '@/components';
 import { useI18n } from '@/i18n';
 import { useOnline } from '@/pwa';
 import { MessagePage } from '@/pwa/MessagePage';
+import { counted } from '@/site/count';
 import { loginPath } from '@/site/next-path';
+import { unsentGuestWork, type UnsentWork } from '@/sync/boards';
 import type { Problem } from '@/sync/session';
+import { langOf } from './link-lang';
+import { ELEMENTS } from './nouns';
+import { greetIn } from './view-lang';
 
 export interface BoardProblemPageProps {
   problem: Problem;
@@ -91,6 +97,8 @@ export function BoardProblemPage({ problem, retry, boardId, shareToken, embed }:
 /** A link that was turned off, replaced, or mistyped. Which of them it was is nobody's business. */
 export function DeadLink({ embed }: { embed?: boolean }) {
   const { t } = useI18n();
+  const work = useUnsentWork(!embed);
+  if (work) return <LeftBehind work={work} />;
   return (
     <MessagePage
       art="missing"
@@ -100,6 +108,54 @@ export function DeadLink({ embed }: { embed?: boolean }) {
       {!embed && (
         <LinkButton href="/new" prefetch={false} variant="primary" size="l">{t('ابدأ لوحة لك', 'Start your own board')}</LinkButton>
       )}
+    </MessagePage>
+  );
+}
+
+const LINK = /^\/s\/([\w-]+)/;
+
+/** The page of a dead link gets nothing but its address: what was drawn behind that link and never arrived. */
+function useUnsentWork(wanted: boolean): UnsentWork | null {
+  const token = LINK.exec(usePathname())?.[1];
+  const [work, setWork] = useState<UnsentWork | null>(null);
+  useEffect(() => {
+    if (!wanted || !token) return;
+    let live = true;
+    const lang = langOf(new URLSearchParams(location.search).get('lang'));
+    if (lang) void greetIn(lang);
+    void unsentGuestWork(token).then((found) => live && setWork(found));
+    return () => {
+      live = false;
+    };
+  }, [wanted, token]);
+  return work;
+}
+
+/** The board is out of reach, but what a guest added without a connection is still here. */
+function LeftBehind({ work }: { work: UnsentWork }) {
+  const { t, lang } = useI18n();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      router.push(`/d/${await work.save()}`);
+    } catch {
+      setBusy(false);
+      toast(t('تعذّر حفظ اللوحة. حاول مرة أخرى.', 'The board could not be saved. Try again.'), { tone: 'error' });
+    }
+  };
+  return (
+    <MessagePage
+      art="missing"
+      title={t('الرابط لم يعد يعمل', 'This link no longer works')}
+      text={t(
+        `أوقف صاحب اللوحة مشاركتها قبل أن يصل إليها كل ما رسمته. بقي على هذا الجهاز ${counted(work.count, lang, ELEMENTS)} مع آخر نسخة رأيتها من اللوحة.`,
+        `The owner stopped sharing the board before everything you drew had reached it. This device still has ${counted(work.count, lang, ELEMENTS)} of yours, together with the board as you last saw it.`,
+      )}
+    >
+      <Button variant="primary" size="l" busy={busy} onClick={() => void save()}>{t('احفظ ما رسمته لوحةً جديدة', 'Save what you drew as a new board')}</Button>
+      <LinkButton href="/new" prefetch={false} size="l">{t('ابدأ لوحة لك', 'Start your own board')}</LinkButton>
     </MessagePage>
   );
 }

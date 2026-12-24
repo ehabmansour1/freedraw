@@ -22,15 +22,18 @@ export const pushKey = (who: Caller, boardId: string) => `push:${callerKey(who, 
 
 const UPLOADS: Limit = { purpose: 'upload', max: 300, window: 10 * MINUTE };
 const SHARING: Limit = { purpose: 'share', max: 40, window: 10 * MINUTE };
+const VERSIONS: Limit = { purpose: 'version', max: 20, window: 10 * MINUTE };
 
-async function take(limit: Limit, who: Caller, boardId: string) {
-  const wait = await takeAttempt({ ...limit, max: limitOf(who, limit.max) }, callerKey(who, boardId));
+async function take(limit: Limit, who: Caller, boardId: string, max = limitOf(who, limit.max)) {
+  const wait = await takeAttempt({ ...limit, max }, callerKey(who, boardId));
   if (wait) throw new HttpError(429, 'busy');
 }
 
 /** Pictures and thumbnails. */
 export const countUpload = (who: Caller, boardId: string) => take(UPLOADS, who, boardId);
 export const countSharing = (who: Caller, boardId: string) => take(SHARING, who, boardId);
+/** Named versions. A class shares the slots of its board, so it gets no more tries than one person. */
+export const countVersion = (who: Caller, boardId: string) => take(VERSIONS, who, boardId, VERSIONS.max);
 
 const POLLS = 900;
 const polls = new Map<string, number>();

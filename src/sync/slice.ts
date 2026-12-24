@@ -78,8 +78,15 @@ const hasTodo = ({ todo }: StoredBoard) => !!(todo.starred || todo.trashed || to
 /** The server lacks something about this board, be it only a star. */
 export const isPending = (b: StoredBoard) => isUnsent(b) || hasTodo(b);
 
-/** The elements are here, not just the line in the list. */
-export const isLoaded = (b: StoredBoard) => !b.remote || b.since > 0;
+/** The elements are here, not just the line in the list. With unsent work it was drawn on here, even if the server never answered. */
+export const isLoaded = (b: StoredBoard) => !b.remote || b.since > 0 || b.unsent > 0;
+
+/**
+ * A guest board on its way to the account can be here twice: the account knows
+ * its name as soon as the server does, but the drawing only at the end.
+ */
+export const fuller = (own: StoredBoard | undefined, guest: StoredBoard | undefined) =>
+  own && (isLoaded(own) || !guest || !isLoaded(guest)) ? own : guest;
 
 /** An element the server does not have yet in this form. */
 export interface Pending {

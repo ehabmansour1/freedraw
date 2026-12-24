@@ -17,7 +17,12 @@ const stopped = (why: Stopped | null): why is Refusal => why !== null && why !==
 /** Everything that waits in one board of the account. False when it has to be tried again later. */
 export async function uploadBoard(key: string): Promise<boolean> {
   // An open board sends its drawing itself; stars and the trash are not its business.
-  const drawing = await ifFree(key, () => uploadDrawing(key));
+  const send = () => uploadDrawing(key);
+  let drawing = await ifFree(key, send);
+  // The page that was just left may still be sending, and work that arrives after the trash would bring the board back.
+  if (drawing === null && (await getBoard(key))?.todo.trashed) {
+    drawing = await inTurn(key, send, AbortSignal.timeout(15_000)).catch(() => null);
+  }
   const rest = drawing === false ? false : await uploadTodo(key);
   tell({ type: 'list' });
   return rest;
@@ -34,11 +39,20 @@ async function uploadDrawing(key: string): Promise<boolean> {
     if (why.status === 401) sessionEnded();
     if (why.status !== 404) return false;
     // Deleted on another device, but there is work in it nobody has seen: it becomes a board again.
-    await vault.update('all', startOver);
+    await sendAfresh(vault);
     if ((await remote.finish(false)) !== null) return false;
   }
   await uploadThumb(key, remote);
   return true;
+}
+
+/** The server has nothing of this board, or another one has the id: drawing and pictures all wait again. */
+async function sendAfresh(vault: DeviceVault, claim?: StoredBoard['claim']) {
+  await vault.resendFiles();
+  await vault.update('all', (s) => {
+    startOver(s);
+    if (claim) s.setBoard({ claim });
+  });
 }
 
 async function uploadThumb(key: string, remote: Remote) {
@@ -101,9 +115,10 @@ export function uploadAll(): Promise<boolean> {
 let claiming: Promise<number> | null = null;
 
 /**
- * After signing in: takes the boards drawn as a guest into the account. Each
- * one stays a guest board until the server has all of it, so an interrupted
- * move only has to be repeated. Returns how many moved.
+ * Takes the boards drawn as a guest into the account that has just signed in,
+ * when they are the same person's. Each one stays a guest board until the
+ * server has all of it, so an interrupted move only has to go on. Returns how
+ * many moved.
  */
 export function claimDeviceBoards(): Promise<number> {
   claiming ??= inTurn('claim', claimAll).finally(() => (claiming = null));
@@ -113,9 +128,33 @@ export function claimDeviceBoards(): Promise<number> {
 async function claimAll(): Promise<number> {
   const { account, expired } = await refreshAccount();
   if (!account || expired) return 0;
+  // All of them first: a page that closes after the first board must not forget the others.
+  for (const board of await boardsIn(DEVICE)) await markForMove(board, account);
+  return moveMarked(account);
+}
+
+const isMovingTo = (account: Account) => (b: StoredBoard) => b.scope === DEVICE && b.claim?.user === account.id;
+
+/** Goes on with a move to this very account that was interrupted. Boards nobody has claimed stay where they are. */
+export async function resumeMove(): Promise<void> {
+  const { account, expired } = accountState();
+  if (!account || expired || !(await boardsIn(DEVICE)).some(isMovingTo(account))) return;
+  await inTurn('claim', () => moveMarked(account));
+}
+
+async function markForMove(board: StoredBoard, account: Account) {
+  if (isMovingTo(account)(board)) return;
+  const vault = new DeviceVault(board.key);
+  const claim = { user: account.id, id: board.id };
+  // An earlier try with another account left half of the board there. This account gets all of it.
+  if (board.claim) await sendAfresh(vault, claim);
+  else await vault.update([], (s) => s.setBoard({ claim }));
+}
+
+async function moveMarked(account: Account): Promise<number> {
   let moved = 0;
-  for (const board of await boardsIn(DEVICE)) {
-    const why = await claim(board, account);
+  for (const board of (await boardsIn(DEVICE)).filter(isMovingTo(account))) {
+    const why = await move(board, account);
     if (!stopped(why)) moved++;
     // No connection, signed out again, or the account is full: the others would fail too.
     else if (why.status !== 400) break;
@@ -124,27 +163,16 @@ async function claimAll(): Promise<number> {
   return moved;
 }
 
-async function claim(board: StoredBoard, account: Account): Promise<Stopped | null> {
+async function move(board: StoredBoard, account: Account): Promise<Stopped | null> {
   const vault = new DeviceVault(board.key);
-  const target = await vault.update('all', (s) => {
-    // An earlier try with another account left half of the board there. This account gets all of it.
-    if (s.board.claim && s.board.claim.user !== account.id) startOver(s);
-    if (s.board.claim?.user !== account.id) s.setBoard({ claim: { user: account.id, id: board.id } });
-    return s.board.claim!.id;
-  });
-  if (!target) return VANISHED;
-
-  let id = target;
+  let id = board.claim?.id ?? board.id;
   let why: Stopped | null;
   for (;;) {
     why = await new Remote(vault, { id }).finish(false);
     if (!stopped(why) || why.code !== 'conflict') break;
     // Somebody else has a board with this id, perhaps the same file under an earlier account.
     id = newPushId();
-    await vault.update('all', (s) => {
-      startOver(s);
-      s.setBoard({ claim: { user: account.id, id } });
-    });
+    await sendAfresh(vault, { user: account.id, id });
   }
   if (why) return why;
 

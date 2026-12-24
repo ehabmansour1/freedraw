@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { Panel } from '@/editor/commands/types';
 import { useEditor, useEditorApi, useEditorEnv } from '@/editor/context';
 import { usePanels } from '@/editor/panels';
@@ -9,9 +9,32 @@ import { EagleEye } from './minimap/EagleEye';
 import { Minimap } from './minimap/Minimap';
 import type { Before } from './present/Present';
 
+type PanelView = ComponentType<{ onClose: () => void }>;
+
+/**
+ * A panel whose file is fetched before anybody asks for it. React would wait
+ * even for a file that is here already, and hold the panel back for a third of
+ * a second, so then it is used directly.
+ */
+function early(load: () => Promise<PanelView>) {
+  let here: PanelView | null = null;
+  const Later: PanelView = dynamic(load, { ssr: false });
+  function Early({ onClose }: { onClose: () => void }) {
+    // Chosen once: another component would start the open panel anew.
+    const [View] = useState<PanelView>(() => here ?? Later);
+    return <View onClose={onClose} />;
+  }
+  const fetch = async () => {
+    here = await load();
+  };
+  return Object.assign(Early, { fetch });
+}
+
+// People start to type at once in these two.
+const Palette = early(() => import('./palette/Palette').then((m) => m.Palette));
+const Search = early(() => import('./search/Search').then((m) => m.Search));
+
 // Each panel is its own file on the network: most people open one or two of them in a visit.
-const Palette = dynamic(() => import('./palette/Palette').then((m) => m.Palette), { ssr: false });
-const Search = dynamic(() => import('./search/Search').then((m) => m.Search), { ssr: false });
 const Outline = dynamic(() => import('./outline/Outline').then((m) => m.Outline), { ssr: false });
 const Insert = dynamic(() => import('./insert/Insert').then((m) => m.Insert), { ssr: false });
 const Stamps = dynamic(() => import('./stamps/Stamps').then((m) => m.Stamps), { ssr: false });
@@ -22,6 +45,21 @@ const Help = dynamic(() => import('./help/Help').then((m) => m.Help), { ssr: fal
 const Settings = dynamic(() => import('./settings/Settings').then((m) => m.Settings), { ssr: false });
 const Replay = dynamic(() => import('./replay/Replay').then((m) => m.Replay), { ssr: false });
 const Present = dynamic(() => import('./present/Present').then((m) => m.Present), { ssr: false });
+
+/** Once the board is open and the browser has nothing to do. Without a keyboard a tap can wait for the file. */
+function useEarlyFiles() {
+  useEffect(() => {
+    if (!matchMedia('(pointer: fine)').matches) return;
+    // Without a network they are asked for again when they are needed.
+    const load = () => void Promise.allSettled([Palette.fetch(), Search.fetch()]);
+    if (typeof requestIdleCallback === 'undefined') {
+      const timer = setTimeout(load, 2000);
+      return () => clearTimeout(timer);
+    }
+    const idle = requestIdleCallback(load, { timeout: 4000 });
+    return () => cancelIdleCallback(idle);
+  }, []);
+}
 
 /** Tall panels on the side of the map. */
 const COVERING: ReadonlySet<Panel> = new Set(['insert', 'table', 'stamps', 'outline']);
@@ -61,6 +99,7 @@ export function Panels() {
   const mode = useEditor((s) => s.mode);
   const editor = useEditorApi();
   const { role } = useEditorEnv();
+  useEarlyFiles();
 
   // Presenting starts from drawing or from reading, and leads back there.
   const before = useRef<Before>({ mode: role === 'view' ? 'view' : 'edit', selection: [] });

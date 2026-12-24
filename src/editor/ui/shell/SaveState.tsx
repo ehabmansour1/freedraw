@@ -28,6 +28,21 @@ const TEXT: Record<SaveStatus, { short: Words; long: Words }> = {
   },
 };
 
+/** A board behind a link is kept in the account of somebody else, also when its reader has one too. */
+const SHARED: Partial<Record<SaveStatus, Words>> = {
+  saving: ['آخر ما رسمته محفوظ على جهازك ويُرفع الآن إلى هذه اللوحة المشتركة.', 'Your last changes are on this device and on their way to this shared board.'],
+  saved: ['كل شيء محفوظ في هذه اللوحة المشتركة.', 'Everything is saved in this shared board.'],
+  error: [
+    'تعذّر الحفظ في هذه اللوحة المشتركة، وما ترسمه موجود على هذا الجهاز فقط. نزّل نسخة حتى لا يضيع.',
+    'Saving to this shared board did not work, so your work is on this device only. Download a copy to be safe.',
+  ],
+};
+
+export const saveText = (status: SaveStatus, shared: boolean): { short: Words; long: Words } => ({
+  short: TEXT[status].short,
+  long: (shared && SHARED[status]) || TEXT[status].long,
+});
+
 const ICON: Record<SaveStatus, React.ReactNode> = {
   local: <HardDrive aria-hidden="true" />,
   saving: <Spinner />,
@@ -42,7 +57,7 @@ export function SaveState({ compact }: { compact?: boolean }) {
   const editor = useEditorApi();
   const env = useEditorEnv();
   const status = useEditor((st) => st.save);
-  const { short, long } = TEXT[status];
+  const { short, long } = saveText(status, !!env.shareToken);
   const worry = status === 'offline' || status === 'error';
   const label = t(...short);
 
@@ -67,7 +82,7 @@ export function SaveState({ compact }: { compact?: boolean }) {
           <>
             <p>{t(...long)}</p>
             <div className={s.actions}>
-              {status === 'local' && !env.user && env.signIn && (
+              {status === 'local' && !env.user && !env.shareToken && env.signIn && (
                 <Button variant="primary" onClick={env.signIn}>
                   {t('تسجيل الدخول لحفظها في حسابك', 'Sign in to save it in your account')}
                 </Button>

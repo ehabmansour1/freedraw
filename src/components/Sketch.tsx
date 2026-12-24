@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { boundsOf } from '@/engine/geometry';
 import { drawAngle, opsFor, type RenderCtx } from '@/engine/render';
-import { fontsVersion, loadFonts } from '@/engine/text';
 import type { El, FileData, Lang } from '@/engine/types';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/lib/theme';
 import { cx } from './cx';
 import { OpNodes } from './OpNodes';
+import { useDrawingFonts } from './use-drawing-fonts';
 import s from './Sketch.module.css';
 
 export interface SketchProps {
@@ -26,14 +26,6 @@ export interface SketchProps {
   className?: string;
 }
 
-const subscribeFonts = (changed: () => void) => {
-  let live = true;
-  void loadFonts().then(() => live && changed());
-  return () => {
-    live = false;
-  };
-};
-
 /** Whole drawing, about two seconds however many elements there are. */
 const TOTAL = 1600;
 const STEP = 140;
@@ -45,8 +37,8 @@ export function Sketch({ els, lang, padding = 24, title, animate, files, classNa
   const uid = useId();
   const svg = useRef<SVGSVGElement>(null);
   const [seen, setSeen] = useState(false);
-  // Text is measured in the browser, so the server sends the empty frame only: -1.
-  const fonts = useSyncExternalStore(subscribeFonts, fontsVersion, () => -1);
+  // The server sends the empty frame only.
+  const fonts = useDrawingFonts(els);
 
   useEffect(() => {
     if (!animate || !svg.current) return;

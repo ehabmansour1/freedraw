@@ -36,6 +36,8 @@
   text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* For readers it is a heading, which does not centre its text by itself as the button does. */
+  align-content: center;
 }
 
 button.title {
@@ -176,22 +178,34 @@ button.title {
   list-style: none;
 }
 
-.peers li {
+.peers li + li {
+  margin-inline-start: -7px;
+}
+
+.peer.peer {
   display: flex;
   align-items: center;
   justify-content: center;
   inline-size: 30px;
   block-size: 30px;
-  margin-inline-start: -7px;
+  padding: 0;
   border: 2px solid var(--peer, var(--field));
   border-radius: 50%;
   background: var(--island);
   color: var(--ink);
   font: 700 12px/1 var(--font-ui);
+  cursor: pointer;
 }
 
-.peers li:first-child {
-  margin-inline-start: 0;
+/* The one somebody points at or follows lies on top of its neighbours. */
+.peer.peer:is(:hover, :focus-visible, [aria-pressed='true']) {
+  position: relative;
+  z-index: 1;
+}
+
+.peer.peer[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
 
 .phone .title {
@@ -210,6 +224,12 @@ button.title {
 
   .main.main {
     min-block-size: 42px;
+  }
+
+  .peer.peer {
+    inline-size: 40px;
+    block-size: 40px;
+    font-size: 14px;
   }
 
   .short label {

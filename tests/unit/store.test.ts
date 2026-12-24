@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLine } from '@/engine/connect';
 import { bi, DEFAULT_STYLE } from '@/engine/theme';
-import type { El, LineEl, Scene, ShapeEl } from '@/engine/types';
+import type { El, LineEl, Scene, ShapeEl, TableEl, TimelineEl } from '@/engine/types';
 import { createEditor, DEFAULT_SETTINGS, els, getEl, isMirrored, toScene, wins, type Editor } from '@/editor/store';
 
 const base = (id: string) => ({
@@ -162,6 +162,29 @@ describe('working together', () => {
     expect(e.getState().base.a.version).toBe(seen + 1);
     s.redo();
     expect(getEl(e.getState(), 'a')).toMatchObject({ x: 40, title: bi('جديد') });
+  });
+
+  it('takes back a typed cell without breaking a table that got another column meanwhile', () => {
+    const cells = (...rows: string[][]) => rows.map((row) => row.map((word) => bi(word)));
+    const table: TableEl = { ...base('t'), type: 'table', x: 0, y: 0, w: 200, h: 80, cols: [100, 100], rows: [40, 40], cells: cells(['أ', 'ب'], ['ج', 'د']), header: true, font: 'hand', fontSize: 18 };
+    const e = createEditor(scene(table));
+    e.getState().patch(['t'], { cells: cells(['أ', 'ب'], ['جج', 'د']) } as Partial<El>);
+    remote(e, 't', { w: 300, cols: [100, 100, 100], cells: cells(['أ', 'ب', '١'], ['جج', 'د', '٢']) } as Partial<El>);
+    e.getState().undo();
+    const now = () => e.getState().base.t as TableEl;
+    expect(now()).toMatchObject({ w: 300, cols: [100, 100, 100], cells: cells(['أ', 'ب', '١'], ['ج', 'د', '٢']) });
+    e.getState().redo();
+    expect(now().cells).toEqual(cells(['أ', 'ب', '١'], ['جج', 'د', '٢']));
+  });
+
+  it('takes back a milestone text and keeps the milestone that somebody added', () => {
+    const item = (id: string, word = id) => ({ id, title: bi(word), detail: bi(), status: 'idea' as const });
+    const line = { ...base('t'), type: 'timeline', x: 0, y: 0, w: 400, h: 100, title: bi(), items: [item('one'), item('two')], fontSize: 18 } as unknown as TimelineEl;
+    const e = createEditor(scene(line));
+    e.getState().patch(['t'], { items: [item('one', 'أول'), item('two')] } as Partial<El>);
+    remote(e, 't', { items: [item('one', 'أول'), item('two'), item('three')] } as Partial<El>);
+    e.getState().undo();
+    expect((e.getState().base.t as TimelineEl).items).toEqual([item('one'), item('two'), item('three')]);
   });
 
   it('does not bring back an element that somebody else deleted', () => {

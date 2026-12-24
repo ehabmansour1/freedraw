@@ -80,6 +80,8 @@
   padding: 11px 12px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  /* A row that gets the focus must not stay behind the buttons at the bottom. */
+  scroll-padding-block-end: 110px;
   scrollbar-width: thin;
   animation: appear 0.12s ease-out;
 }
@@ -107,13 +109,15 @@
 }
 
 .hint,
+.whole,
 .zoom {
   position: absolute;
   z-index: 10;
   inset-block-end: calc(var(--edge) + env(safe-area-inset-bottom, 0px));
 }
 
-.hint {
+.hint,
+.whole {
   inset-inline-start: var(--edge);
 }
 

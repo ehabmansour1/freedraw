@@ -1,6 +1,7 @@
 import { toast } from '@/components';
 import type { Bi } from '@/engine/types';
 import type { ExportOptions } from '@/export/options';
+import { ImportError } from '@/export/problem';
 import { copyPng, download, exportFile } from '@/export/save';
 import { insertScene } from '../actions';
 import type { EditorEnv } from '../env';
@@ -51,14 +52,18 @@ async function copyPicture(editor: Editor, env: EditorEnv) {
   }
 }
 
+/** Everything that is exported here can be opened again, web pages and PDF files included. */
+const BOARD_FILES = '.freedraw,.excalidraw,.json,.png,.svg,.html,.htm,.pdf';
+
 async function openFile(editor: Editor, env: EditorEnv) {
-  const file = await pickFile('.freedraw,.excalidraw,.json,.png,.svg');
+  const file = await pickFile(BOARD_FILES);
   if (!file) return;
   try {
     const { importAny } = await writers();
     insertScene(editor, await importAny(file));
-  } catch {
-    toast(say(env, 'لا يحتوي هذا الملف على رسم يمكن فتحه.', 'There is no drawing in this file that can be opened.'), { tone: 'error' });
+  } catch (error) {
+    const reason: Bi = (error instanceof ImportError && error.detail) || { ar: 'لا يحتوي هذا الملف على رسم يمكن فتحه.', en: 'There is no drawing in this file that can be opened.' };
+    toast(reason[env.lang], { tone: 'error' });
   }
 }
 
@@ -74,8 +79,8 @@ export const EXPORT_COMMANDS: Command[] = [
   saver('export-png', { ar: 'تنزيل صورة PNG', en: 'Download PNG picture' }, 'صورة image', async (scene, o) => (await writers()).exportPng(scene, o)),
   saver('export-svg', { ar: 'تنزيل رسم SVG', en: 'Download SVG drawing' }, 'متجه vector', async (scene, o) => (await writers()).exportSvg(scene, o)),
   saver('export-pdf', { ar: 'تنزيل ملف PDF', en: 'Download PDF file' }, 'طباعة print', async (scene, o) => (await writers()).exportPdf(scene, o)),
-  saver('export-html', { ar: 'تنزيل صفحة HTML', en: 'Download HTML page' }, 'ويب تفاعلي web page', async (scene, o) => (await writers()).exportHtml(scene, o)),
-  saver('export-file', { ar: 'تنزيل ملف اللوحة', en: 'Download board file' }, 'نسخة احتياطية freedraw backup', (scene) => exportFile(scene)),
+  saver('export-html', { ar: 'تنزيل صفحة تفاعلية (HTML)', en: 'Download interactive page (HTML)' }, 'ويب صفحة web page', async (scene, o) => (await writers()).exportHtml(scene, o)),
+  saver('export-file', { ar: 'تنزيل ملف freedraw', en: 'Download freedraw file' }, 'نسخة احتياطية ملف اللوحة board backup', (scene) => exportFile(scene)),
   {
     id: 'open-file', group: 'export', title: { ar: 'إضافة رسم من ملف…', en: 'Add a drawing from a file…' }, keywords: 'فتح استيراد open import excalidraw freedraw',
     run: openFile,

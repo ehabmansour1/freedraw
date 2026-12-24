@@ -4,14 +4,14 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { DEFAULT_SETTINGS } from '@/editor/store';
 import { normalizeSearch, textDir } from '@/engine/text';
 import type { El, FileData, Lang, Scene } from '@/engine/types';
-import { accountState, DEVICE, forgetAccount, keyOf, scopeOf, useAccount } from './account';
+import { accountState, DEVICE, forgetAccount, linkScope, refreshAccount, scopeOf, useAccount } from './account';
 import { tell } from './channel';
-import { boardsIn, DeviceVault, getBoard, insertBoard, linkedBoards, patchBoard, removeBoard } from './idb';
-import { EMPTY_LIST, listState, readDevice, search, watchList, type ListState } from './list';
+import { boardsIn, DeviceVault, insertBoard, linkedBoards, patchBoard, removeBoard } from './idb';
+import { EMPTY_LIST, listState, readDevice, refreshList, search, watchList, type ListState } from './list';
 import { boardPath } from './pictures';
-import { BoardProblem, keepInMemory } from './places';
+import { BoardProblem, keepInMemory, onDevice } from './places';
 import { commitEdits } from './replica';
-import { loadScene } from './scene';
+import { loadScene, readScene } from './scene';
 import { isPending, isUnsent, newBoard, newPushId, type StoredBoard } from './slice';
 import { storeThumb } from './thumbs';
 import { uploadBoard } from './upload';
@@ -90,9 +90,7 @@ function toItem(b: StoredBoard, { pictures }: ListState): BoardItem {
 /* ------------------------------------------------------------------ actions */
 
 async function locate(id: string): Promise<StoredBoard> {
-  const { account } = accountState();
-  const own = account && (await getBoard(keyOf(scopeOf(account), id)));
-  const board = own ?? (await getBoard(keyOf(DEVICE, id)));
+  const board = await onDevice({ boardId: id });
   if (!board) throw new BoardProblem('missing');
   return board;
 }
@@ -135,7 +133,7 @@ async function holdInMemory(board: StoredBoard, els: El[], files: FileData[]) {
     }
   });
   await vault.addFiles(files, true);
-  keepInMemory(vault, board.id);
+  keepInMemory(vault);
 }
 
 export async function renameBoard(id: string, title: string): Promise<void> {
@@ -179,15 +177,30 @@ export async function duplicateBoard(id: string): Promise<string> {
 export const copyTitle = (title: string) =>
   title && (textDir(title, 'ar') === 'rtl' ? `${title} (نسخة)` : `${title} (copy)`);
 
-/** Every board outside the trash as .freedraw files in one ZIP. */
-export async function exportAll(): Promise<Blob> {
-  const [{ exportFile, fileName }] = await Promise.all([import('@/export'), readDevice()]);
+export interface AllBoards {
+  /** null when not a single board could be read. */
+  file: Blob | null;
+  /** Titles, perhaps empty ones, of boards that are not in the file or not completely. */
+  missing: string[];
+  /** False when the account could not be asked, so there may be boards this device knows nothing about. */
+  listKnown: boolean;
+}
+
+/** Every board outside the trash as .freedraw files in one ZIP, as far as they can be had now. */
+export async function exportAll(): Promise<AllBoards> {
+  // On a device that has only just signed in, nobody may have asked yet whose boards these are.
+  if (!accountState().account) await refreshAccount();
+  const [{ exportFile, fileName }, listKnown] = await Promise.all([import('@/export'), refreshList()]);
   const names = new Set<string>();
   const entries = [];
+  const missing: string[] = [];
   for (const board of listState().boards) {
     if (board.trashedAt !== null) continue;
-    const scene = await loadScene(board.id);
-    if (!scene) continue;
+    // One board that cannot be read must not keep the others from being saved.
+    const found = await readScene(board.id).catch(() => null);
+    if (!found?.whole) missing.push(board.title);
+    if (!found) continue;
+    const { scene } = found;
     const file = exportFile(scene);
     entries.push({
       name: unique(fileName(scene.title || 'لوحة', file.type), names),
@@ -195,7 +208,7 @@ export async function exportAll(): Promise<Blob> {
       at: new Date(Math.max(board.updatedAt, board.listed?.updatedAt ?? 0)),
     });
   }
-  return zip(entries);
+  return { file: entries.length ? await zip(entries) : null, missing, listKnown };
 }
 
 function unique(name: string, taken: Set<string>): string {
@@ -204,6 +217,41 @@ function unique(name: string, taken: Set<string>): string {
   for (let n = 2; taken.has(next.toLowerCase()); n++) next = `${name.slice(0, dot)} (${n})${name.slice(dot)}`;
   taken.add(next.toLowerCase());
   return next;
+}
+
+/** What somebody drew here without an account, newest first: whoever signs in is asked whether it is theirs. */
+export async function deviceBoards(): Promise<{ id: string; title: string }[]> {
+  // Without storage there are none.
+  const boards = await boardsIn(DEVICE).catch(() => []);
+  return boards
+    .filter((b) => b.count > 0 && b.trashedAt === null)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .map(({ id, title }) => ({ id, title }));
+}
+
+export interface UnsentWork {
+  id: string;
+  title: string;
+  /** Elements that never reached the board. */
+  count: number;
+  /** Makes a board of one's own from everything that is here and returns its id. */
+  save(): Promise<string>;
+}
+
+/** What a guest drew behind a link that no longer opens, or null when the board has all of it. */
+export async function unsentGuestWork(token: string): Promise<UnsentWork | null> {
+  const board = (await linkedBoards().catch(() => [])).find((b) => b.scope === linkScope(token) && b.unsent > 0);
+  if (!board) return null;
+  const { key, id, title, unsent: count } = board;
+  const save = async () => {
+    const scene = await loadScene(id, token);
+    if (!scene) throw new BoardProblem('missing');
+    const copy = await createBoard({ scene });
+    // Where the device could not store the copy, the old rows are still the only ones that last.
+    if (await locate(copy).catch(() => null)) await removeBoard(key);
+    return copy;
+  };
+  return { id, title, count, save };
 }
 
 /**

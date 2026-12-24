@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '@/components';
+import { inTurn } from '@/components/turns';
 import { paintScene } from '@/engine/canvas';
-import { sceneBox, type RenderCtx } from '@/engine/render';
+import { opsFor, sceneBox, type RenderCtx } from '@/engine/render';
 import type { Box, Camera, DocSettings, El, Lang, Paper, Theme } from '@/engine/types';
 import { cameraFor, type Size } from './camera';
 import { useFonts } from './fonts';
@@ -31,6 +32,9 @@ export interface PreviewProps {
 
 const NO_NAMES: DocSettings['statusNames'] = {};
 
+/** Milliseconds of sketching before taps and scrolling get their turn. */
+const SLICE = 40;
+
 /** Hand-drawn outlines waver this far around their box. */
 const WOBBLE = 6;
 
@@ -54,7 +58,7 @@ export function Preview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [loaded, setLoaded] = useState(0);
-  const fonts = useFonts();
+  const fonts = useFonts(els);
 
   useEffect(() => {
     const watch = new ResizeObserver(([entry]) => {
@@ -75,8 +79,7 @@ export function Preview({
 
   useEffect(() => {
     if (!size || fonts < 0) return;
-    // One frame later: many previews that appear together must not block the click that opened them.
-    const frame = requestAnimationFrame(() => {
+    const paint = () => {
       const el = canvas.current;
       const ctx = el?.getContext('2d');
       if (!el || !ctx) return;
@@ -87,8 +90,17 @@ export function Preview({
       const camera = area ? cameraFor(area, size, { inset, maxZoom }) : { x: 0, y: 0, z: 1 };
       paintScene(ctx, { els, camera, viewport: size, dpr, rctx, paper, images: images.cache });
       if (box) cutOut(ctx, box, camera, size, dpr);
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    // A few elements at a time: many previews that appear together must not block the click that opened them.
+    // The engine keeps what it sketched, so the painting at the end is quick.
+    let sketched = 0;
+    const sketch = () => {
+      const end = performance.now() + SLICE;
+      while (sketched < els.length && performance.now() < end) opsFor(els[sketched++], rctx);
+      withdraw = inTurn(sketched < els.length ? sketch : paint);
+    };
+    let withdraw = inTurn(sketch);
+    return () => withdraw();
   }, [size, fonts, loaded, els, rctx, box, inset, maxZoom, paper, images]);
 
   return <canvas ref={canvas} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={cx(s.canvas, className)} />;

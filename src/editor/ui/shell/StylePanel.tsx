@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n';
 import { useEditor } from '../../context';
 import { selected } from '../../store';
 import { styleValues } from './style-values';
-import { ColorRows, LineRows, LookRows, PenRow, StatusRow, TextRows } from './StyleRows';
+import { ColorRows, LineRows, LookRows, PartRows, PenRow, StatusRow, TextRows } from './StyleRows';
 import { CommandButton } from './use-command';
 import s from './StylePanel.module.css';
 
@@ -33,6 +33,7 @@ export function StyleRows() {
   if (!values) return null;
   return (
     <div className={s.rows}>
+      {!values.brush && <PartRows />}
       <StatusRow values={values} />
       <PenRow values={values} />
       <LineRows values={values} />
@@ -44,16 +45,19 @@ export function StyleRows() {
   );
 }
 
-const ALIGN = ['align-start', 'align-center', 'align-end', 'align-top', 'align-middle', 'align-bottom', 'distribute-x', 'distribute-y'];
+const SIDES = ['align-start', 'align-center', 'align-end'];
+const ALIGN = ['align-top', 'align-middle', 'align-bottom', 'distribute-x', 'distribute-y'];
 const ORDER = ['order-front', 'order-forward', 'order-backward', 'order-back', 'group', 'ungroup', 'tidy', 'wrap-frame'];
 const MORE = ['duplicate', 'link', 'badge', 'lock', 'delete'];
 
 function ArrangeRows() {
-  const { t } = useI18n();
-  const { many, lang } = useEditor((st) => ({ many: st.selection.length > 1, lang: st.viewLang }));
+  const { t, lang } = useI18n();
+  const { many, board } = useEditor((st) => ({ many: st.selection.length > 1, board: st.viewLang }));
+  // The button that lines up on the left is the left one, also when the interface reads the other way than the board.
+  const sides = lang === board ? SIDES : [...SIDES].reverse();
   return (
-    <div className={s.arrange} role="group" aria-label={t('الترتيب', 'Arrange')} data-board={lang}>
-      {many && <div>{ALIGN.map((id) => <CommandButton key={id} id={id} />)}</div>}
+    <div className={s.arrange} role="group" aria-label={t('الترتيب', 'Arrange')}>
+      {many && <div>{[...sides, ...ALIGN].map((id) => <CommandButton key={id} id={id} />)}</div>}
       <div>{ORDER.map((id) => <CommandButton key={id} id={id} hide={!id.startsWith('order')} />)}</div>
       <div>{MORE.map((id) => <CommandButton key={id} id={id} hide={id !== 'delete'} />)}</div>
     </div>

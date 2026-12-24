@@ -1,12 +1,17 @@
+'use client';
+
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components';
+import { usePageTitle } from '@/site/use-page-title';
 import { Art, type ArtName } from './Art';
 import s from './MessagePage.module.css';
 
 export interface MessagePageProps {
   art: ArtName;
   title: string;
+  /** Name of the page in the tab of the browser; the title by default. */
+  tab?: string;
   text: string;
   /** Reads changes of title and text out. */
   live?: boolean;
@@ -15,7 +20,8 @@ export interface MessagePageProps {
 }
 
 /** A whole page with one thing to say: not found, broken, offline. */
-export function MessagePage({ art, title, text, live, children }: MessagePageProps) {
+export function MessagePage({ art, title, tab = title, text, live, children }: MessagePageProps) {
+  usePageTitle(tab);
   return (
     <div className={`paper ${s.page}`}>
       <header>

@@ -13,7 +13,7 @@ import { loadImages, subset, titleIn, viewOf, type View } from './view';
  */
 
 /** One board unit is a CSS pixel, 96 to the inch; PDF counts 72. */
-const POINTS = 0.75;
+export const POINTS = 0.75;
 /** Longest side the format allows. */
 const MAX_PAGE = 14_400;
 const FRAME_MARGIN = 16;

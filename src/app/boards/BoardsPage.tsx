@@ -10,10 +10,11 @@ import { useI18n } from '@/i18n';
 import { counted, DAYS } from '@/site/count';
 import { Header } from '@/site/Header';
 import { TemplateStrip } from '@/site/TemplateStrip';
+import { usePageTitle } from '@/site/use-page-title';
 import { useAccount } from '@/sync/account';
 import { TRASH_DAYS, useBoards, type BoardItem } from '@/sync/boards';
 import { BoardGrid } from './BoardGrid';
-import { Notices } from './Notices';
+import { useNotice } from './Notices';
 import { SelectionBar } from './SelectionBar';
 import { sorted, viewOf, type Order, type View } from './sorting';
 import { useBoardActions } from './use-board-actions';
@@ -23,10 +24,11 @@ import s from './boards.module.css';
 
 const ShareDialog = dynamic(() => import('@/board/ShareDialog').then((m) => m.ShareDialog), { ssr: false });
 
-const FILES = '.freedraw,.excalidraw,application/json,image/*,text/html';
+const FILES = '.freedraw,.excalidraw,application/json,image/*,text/html,.pdf';
 
 export function BoardsPage() {
   const { t, lang } = useI18n();
+  usePageTitle(t('لوحاتي', 'My boards'));
   const view = viewOf(useSearchParams().get('view'));
   const [q, setQ] = useState('');
   const [order, setOrder] = useState<Order>('changed');
@@ -40,6 +42,7 @@ export function BoardsPage() {
   const picker = useRef<HTMLInputElement>(null);
   const actions = useBoardActions({ rename: setRenaming, share: setSharing });
   const search = useSlashKey();
+  const { at, notice } = useNotice();
 
   const show = (next: View) => {
     selection.clear();
@@ -81,7 +84,7 @@ export function BoardsPage() {
             }}
           />
         </div>
-        <Notices hasBoards={items.length > 0} />
+        {at === 'top' && notice}
         {view !== 'trash' && !q && <TemplateStrip />}
 
         <div className={s.filters}>
@@ -114,6 +117,7 @@ export function BoardsPage() {
         ) : (
           <Nothing view={view} q={q.trim()} failed={error} guest={account === null} onClear={() => setQ('')} />
         )}
+        {at === 'end' && !loading && notice}
       </main>
       <SelectionBar picked={pickedOf(boards, selection.ids)} actions={actions} onClear={selection.clear} />
       {sharing && <ShareDialog board={sharing} onClose={() => setSharing(null)} />}
@@ -183,7 +187,7 @@ function Nothing({ view, q, failed, guest, onClear }: { view: View; q: string; f
   return (
     <EmptyState
       title={t('ورقة بيضاء بانتظارك', 'A blank sheet is waiting')}
-      text={t('ابدأ برسم أول لوحة، أو أفلت هنا ملف ‎.freedraw أو Excalidraw أو صورة.', 'Draw your first board, or drop a .freedraw or Excalidraw file or a picture here.')}
+      text={t('ابدأ برسم أول لوحة، أو أفلت هنا ملف ‎.freedraw أو Excalidraw أو PDF أو صورة.', 'Draw your first board, or drop a .freedraw, Excalidraw or PDF file or a picture here.')}
       action={
         <LinkButton href="/new" prefetch={false} variant="primary" size="l" icon={<Plus />}>
           {t('ابدأ أول لوحة', 'Start your first board')}

@@ -128,6 +128,21 @@ describe('my boards', () => {
     expect(titles(await list('view=trash'))).toEqual([]);
   });
 
+  it('takes a board out of the trash when its owner goes on drawing on it', async () => {
+    const me = await signUp('هند');
+    const id = await me.board('عدتُ إليها');
+    await me.sync(id, { elements: [shape('a'), shape('b')] });
+    const trashedAt = async () => (await me.call<One>('GET', `/api/drawings/${id}`)).data.item.trashedAt;
+    await me.call('PATCH', `/api/drawings/${id}`, { trashed: true });
+    // Cleaning up on another device is no reason to bring it back, and neither is a name.
+    await me.sync(id, { since: 1, elements: [shape('b', { version: 2, deleted: true })] });
+    await me.sync(id, { since: 2, title: 'اسم' });
+    expect(await trashedAt()).toBeGreaterThan(0);
+    expect((await me.sync(id, { since: 3, elements: [shape('a', { version: 2, x: 5 })] })).status).toBe(200);
+    expect(await trashedAt()).toBeNull();
+    expect(titles(await me.call<Many>('GET', '/api/drawings'))).toEqual(['اسم']);
+  });
+
   it('forgets the words of deleted elements', async () => {
     const me = await signUp('نور');
     const id = await me.board('لوحة');

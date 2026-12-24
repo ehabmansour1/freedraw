@@ -128,10 +128,10 @@ describe('using a code', () => {
 });
 
 describe('limits', () => {
-  it('stops guessing one account after five tries, wherever they come from', async () => {
+  it('stops guessing one account after five tries from one address', async () => {
     const { email } = await signUp('راشد');
-    for (let i = 0; i < RECOVER_ACCOUNT.max; i++) expect((await recover({ email, code: 'WRONG' })).status).toBe(400);
-    const { status, data } = await recover({ email, code: 'WRONG' });
+    for (let i = 0; i < RECOVER_ACCOUNT.max; i++) expect((await recover({ email, code: 'WRONG' }, 'stranger')).status).toBe(400);
+    const { status, data } = await recover({ email, code: 'WRONG' }, 'stranger');
     expect(status).toBe(429);
     expect(data.wait).toBeGreaterThan(800);
   });

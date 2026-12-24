@@ -1,6 +1,6 @@
 import { INK, LINE_KIND } from '@/engine/theme';
 import type { El, StatusKey, Style } from '@/engine/types';
-import { selected, type Brush, type Editor } from '../store';
+import { getEl, type Brush, type Editor } from '../store';
 import { fitted } from './sizing';
 
 /** Changing how the selection looks. */
@@ -53,10 +53,10 @@ function changeFor(el: El, p: Partial<Brush>): Partial<El> {
 const RESIZES: (keyof Brush)[] = ['font', 'fontSize', 'shape'];
 
 /** Styles the selection, or the brush for the next elements when nothing is selected. */
-export function setStyle(editor: Editor, patch: Partial<Brush>) {
+export function setStyle(editor: Editor, patch: Partial<Brush>, ids = editor.getState().selection) {
   const s = editor.getState();
-  const list = selected(s).filter((el) => !el.locked);
-  if (!s.selection.length) return s.setBrush(patch);
+  if (!ids.length) return s.setBrush(patch);
+  const list = ids.flatMap((id) => getEl(s, id) ?? []).filter((el) => !el.locked);
   const refit = RESIZES.some((k) => has(patch, k));
   s.patch(list.map((el) => el.id), (el) => {
     const change = changeFor(el, patch);

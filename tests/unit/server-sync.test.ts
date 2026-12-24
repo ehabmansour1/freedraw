@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { El } from '@/engine/types';
 import { getDb } from '@/server/db';
-import { KEEP_SNAPSHOTS, MAX_ELEMENTS } from '@/server/limits';
+import { KEEP, MAX_ELEMENTS } from '@/server/limits';
 import { drawing, element, presence } from '@/server/schema';
 import { PUSHES } from '@/server/throttle';
 import type { Presence, SyncResponse, VersionContent, VersionMeta } from '@/sync/types';
@@ -351,14 +351,14 @@ describe('history', () => {
     await owner.sync(id, { elements: [shape('a')] });
     const named = await owner.call<{ item: VersionMeta }>('POST', `/api/drawings/${id}/versions`, { name: ' قبل الاجتماع ' });
     expect(named.data.item).toMatchObject({ name: 'قبل الاجتماع', rev: 1, count: 1 });
-    for (let i = 1; i <= KEEP_SNAPSHOTS + 3; i++) {
+    for (let i = 1; i <= KEEP.versions + 3; i++) {
       at(start + i * 11 * MINUTE);
       await owner.sync(id, { since: i, elements: [shape('a', { version: i + 1, x: i })] });
     }
     const items = await versions();
-    expect(items.filter((v) => v.name === null)).toHaveLength(KEEP_SNAPSHOTS);
+    expect(items.filter((v) => v.name === null)).toHaveLength(KEEP.versions);
     expect(items.filter((v) => v.name !== null)).toHaveLength(1);
-    expect(items[0].rev).toBe(KEEP_SNAPSHOTS + 3);
+    expect(items[0].rev).toBe(KEEP.versions + 3);
     expect((await open(named.data.item.id)).elements).toEqual([shape('a')]);
   });
 

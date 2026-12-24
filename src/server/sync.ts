@@ -3,17 +3,17 @@ import type { El } from '@/engine/types';
 import { equal } from '@/sync/merge';
 import type { Accepted, Copy, Peer, RejectedElement, Role } from '@/sync/types';
 import { reachable, requireRole, roleOf, type Board, type Caller } from './access';
-import { getDb, type Db } from './db';
+import { getDb, type Db, type Statement } from './db';
 import { HttpError } from './errors';
-import { MAX_ELEMENTS, MAX_VERSION_JUMP, PAGE_BYTES, SNAPSHOT_EVERY } from './limits';
+import { KEEP, MAX_ELEMENTS, MAX_VERSION_JUMP, NUDGE_BYTES, PAGE_BYTES, SLACK_BYTES, SNAPSHOT_EVERY } from './limits';
 import { drawing } from './schema';
+import { isFull, leftoverStatements, limitStatement, makeRoom, recountStatement } from './storage';
 import {
-  boardForSnapshot, boardOf, countOf, outcomeOf, pageOf, peersOf, receiptOf, storedCopies,
+  boardForSnapshot, boardOf, countOf, outcomeOf, pageOf, peersOf, receiptOf, spareOf, storedCopies,
   type Claim, type Cursor, type PageRow, type PeerRow, type StoredRow,
 } from './sync-read';
 import {
-  countStatement, hasChanges, presenceStatements, purgeStatements, pushStatements, receiptStatement,
-  type Changes, type Statement,
+  countStatement, forgetReceipts, hasChanges, presenceStatements, pushStatements, receiptStatement, type Changes,
 } from './sync-write';
 import { checkPolls, PUSHES, pushKey } from './throttle';
 import { copySchema, elementSchema, namedSchema, type SyncInput } from './validate';
@@ -58,21 +58,25 @@ async function push(db: Db, id: string, who: Caller, input: SyncInput): Promise<
     try {
       return await tryPush(db, id, who, input);
     } catch (error) {
-      // See pushStatements: a board over its limit violates NOT NULL on purpose.
-      const full = error instanceof Error && `${error.message} ${error.cause}`.includes('drawing.count');
-      if (!full) throw error;
+      // See pushStatements and limitStatement: a board over its limit violates NOT NULL on purpose.
+      const tooBig = isFull(error, 'bytes');
+      if (!tooBig && !isFull(error, 'count')) throw error;
       if (!left) throw new HttpError(413, 'limit');
+      // Also counts again, in case the number the push was judged by was wrong.
+      if (tooBig) await makeRoom(id);
     }
   }
 }
 
-async function tryPush(db: Db, id: string, who: Caller, input: SyncInput): Promise<string> {
+/** `searched`: the board has already lost what it can do without. */
+async function tryPush(db: Db, id: string, who: Caller, input: SyncInput, searched = false): Promise<string> {
   const now = Date.now();
   const which = reachable(id, who);
   const { valid, rejected } = check(input.elements ?? []);
   const key = pushKey(who, id);
-  const [[board], stored, before, [earlier], [used]] = await db.batch([
+  const [[board], [spare], stored, before, [earlier], [used]] = await db.batch([
     boardOf(db, which),
+    spareOf(db, which),
     storedCopies(db, which, valid.map((p) => p.el.id)),
     boardForSnapshot(db, which, now),
     receiptOf(db, which, input.client),
@@ -84,17 +88,27 @@ async function tryPush(db: Db, id: string, who: Caller, input: SyncInput): Promi
   if (used && used.count >= PUSHES.max(who)) throw new HttpError(429, 'busy');
 
   const old = new Map(stored.map((row) => [row.id, row]));
-  const { winners, claims, full } = judge(valid, old, board);
-  const changes: Changes = { winners, ...metaChanges(input, board) };
+  const { winners, claims, full, ignored, crowded, grows, left } = judge(valid, old, board, spare.bytes);
+  if (crowded && !searched && (await makeRoom(id))) return tryPush(db, id, who, input, true);
+  // Editing beats deleting, for a whole board too. Its link is closed in the trash, so only the owner gets here.
+  const revive = board.trashedAt !== null && winners.some(({ el }) => !el.deleted);
+  const changes: Changes = { winners, revive, ...metaChanges(input, board) };
   const statements: Statement[] = [countStatement(db, key, PUSHES.window, now)];
   if (winners.length && board.snapshotAt <= now - SNAPSHOT_EVERY) {
-    statements.push(...(await snapshotStatements(db, board, before, now)), ...purgeStatements(db, eq(drawing.id, id), now));
+    statements.push(
+      ...(await snapshotStatements(db, board, before, left, now)),
+      ...leftoverStatements(db, id, now, KEEP),
+      recountStatement(db, id),
+    );
   }
   if (hasChanges(changes)) {
     statements.push(...pushStatements(db, board, changes, old, now));
+    // Beyond the slack already, judge only lets in what the same push makes room for.
+    if (grows && spare.bytes > -SLACK_BYTES) statements.push(limitStatement(db, id, SLACK_BYTES));
     if (input.push) {
       const { client, push: name, title, settings } = input;
       statements.push(receiptStatement(db, id, { client, push: name, claims, title, settings }, now));
+      if (!earlier) statements.push(forgetReceipts(db, id));
     }
   }
   if (input.presence) statements.push(...presenceStatements(db, id, input.client, input.presence, now));
@@ -108,7 +122,7 @@ async function tryPush(db: Db, id: string, who: Caller, input: SyncInput): Promi
   const remembered = [note, earlier].find((n) => n && n.push === input.push);
   const same = new Set([...outcome.filter((o) => o.other === null).map((o) => o.id), ...(remembered?.elements ?? [])]);
   const accepted: Accepted = {
-    elements: claims.map(([el]) => el).filter((el) => same.has(el)),
+    elements: [...claims.map(([el]) => el).filter((el) => same.has(el)), ...ignored],
     ...((remembered?.title || (input.title !== undefined && after.title === input.title)) && { title: true }),
     ...((remembered?.settings || (input.settings && equal(after.settings, input.settings))) && { settings: true }),
   };
@@ -160,29 +174,54 @@ const sameCopy = (a: Copy | null | undefined, b: Copy | null | undefined) =>
 
 /**
  * Chooses what to store: elements made from the copy that is still here, and
- * those whose row is gone. The others only get an answer.
+ * those whose row is gone. The others only get an answer. `spare`: bytes left.
  */
-function judge(valid: Pushed[], old: Map<string, StoredRow>, board: Board) {
+function judge(valid: Pushed[], old: Map<string, StoredRow>, board: Board, spare: number) {
   const winners: Pushed[] = [];
   const claims: Claim[] = [];
   const full: RejectedElement[] = [];
+  // Nobody here ever had these, so there is nothing to delete, and storing them would only take room.
+  const unknown = ({ el }: Pushed) => el.deleted && !old.has(el.id);
+  const ignored = valid.filter(unknown).map(({ el }) => el.id);
+  const known = valid.filter((p) => !unknown(p));
   const gains = ({ el }: Pushed) => Number(!el.deleted) - Number(old.has(el.id) && !old.get(el.id)!.deleted);
   const fits = ({ el, base }: Pushed) => !old.has(el.id) || (sameCopy(old.get(el.id), base) && !sameCopy(old.get(el.id), el));
-  // Deletions first: they make room for what comes with them.
-  let room = MAX_ELEMENTS - board.count - valid.filter((p) => fits(p) && gains(p) < 0).reduce((n, p) => n + gains(p), 0);
-  for (const pushed of valid) {
+  const growth = new Map(
+    known.filter(fits).map((p) => [p, Buffer.byteLength(JSON.stringify(p.el)) - (old.get(p.el.id)?.bytes ?? 0)]),
+  );
+  // What goes or shrinks comes first: it makes room for the rest.
+  let room = MAX_ELEMENTS - board.count;
+  let left = Math.max(0, spare);
+  for (const [pushed, bytes] of growth) {
+    room -= Math.min(0, gains(pushed));
+    left -= Math.min(0, bytes);
+  }
+  const slack = Math.max(0, SLACK_BYTES + Math.min(0, spare));
+  let crowded = false;
+  let grows = false;
+  for (const pushed of known) {
     const top = (old.get(pushed.el.id)?.version ?? 0) + MAX_VERSION_JUMP;
-    const el = pushed.el.version > top ? { ...pushed.el, version: top } : pushed.el;
-    if (fits(pushed)) {
-      if (gains(pushed) > 0 && room-- <= 0) {
+    let el = pushed.el.version > top ? { ...pushed.el, version: top } : pushed.el;
+    const bytes = growth.get(pushed);
+    if (bytes !== undefined) {
+      const tooBig = bytes > 0 && bytes > left + (bytes <= NUDGE_BYTES ? slack : 0);
+      crowded ||= tooBig;
+      if (!el.deleted && (tooBig || (gains(pushed) > 0 && room <= 0))) {
         full.push({ id: el.id, code: 'limit' });
         continue;
       }
+      // A deletion always passes, if need be without what the element said.
+      if (tooBig) el = JSON.parse(bareDeletion(JSON.stringify(el))) as El;
+      else {
+        left -= Math.max(0, bytes);
+        grows ||= bytes > NUDGE_BYTES;
+      }
+      room -= Math.max(0, gains(pushed));
       winners.push({ el, base: pushed.base });
     }
     claims.push([el.id, el.version, el.nonce]);
   }
-  return { winners, claims, full };
+  return { winners, claims, full, ignored, crowded, grows, left };
 }
 
 function metaChanges({ title, settings, was }: SyncInput, board: Board): Pick<Changes, 'title' | 'settings'> {

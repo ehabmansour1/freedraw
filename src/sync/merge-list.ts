@@ -47,8 +47,6 @@ export function mergeOrder(
  * entries are matched first; what remains between them is paired in order.
  */
 export function align(before: string[], after: string[]): number[] {
-  // The usual case: only contents changed.
-  if (before.length === after.length) return after.map((_, i) => i);
   const n = before.length;
   const m = after.length;
   const common = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
@@ -57,6 +55,10 @@ export function align(before: string[], after: string[]): number[] {
       common[i][j] = before[i] === after[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
     }
   }
+  // The usual case: only contents changed. More in common than what kept its place means that
+  // entries moved, as when one row was deleted and another one added.
+  const kept = after.filter((v, i) => v === before[i]).length;
+  if (n === m && common[0][0] <= kept) return after.map((_, i) => i);
   const out = new Array<number>(m).fill(-1);
   let i = 0;
   let j = 0;

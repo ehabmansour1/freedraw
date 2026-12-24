@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeEl } from '@/editor/actions';
+import { makeEl, setStyle } from '@/editor/actions';
 import { createEditor } from '@/editor/store';
 import { linkFrom } from '@/editor/ui/shell/Dialogs';
 import { styleValues } from '@/editor/ui/shell/style-values';
@@ -10,6 +10,16 @@ const editor = createEditor();
 const brush = editor.getState().brush;
 const make = (type: Parameters<typeof makeEl>[1], extra: object = {}) => makeEl(editor, type, box, extra);
 const read = (list: ReturnType<typeof make>[], tool: 'select' | 'shape' | 'eraser' = 'select') => styleValues({ tool, brush }, list);
+
+it('styles the elements that were meant, also when the selection has changed meanwhile', () => {
+  const board = createEditor();
+  const [a, b] = [make('text'), make('text')];
+  board.getState().put([a, b]);
+  board.getState().select([b.id]);
+  setStyle(board, { font: 'naskh' }, [a.id]);
+  const { base, brush: now } = board.getState();
+  expect([base[a.id], base[b.id], now]).toMatchObject([{ font: 'naskh' }, { font: brush.font }, { font: brush.font }]);
+});
 
 describe('what the style panel shows', () => {
   it('is nothing without a selection or a drawing tool', () => {

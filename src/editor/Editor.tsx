@@ -3,19 +3,21 @@
 import { Eye } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cx, IconButton, Island } from '@/components';
-import { loadFonts } from '@/engine/text';
+import { loadFonts, rareFontsIn } from '@/engine/text';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/lib/theme';
 import { Canvas } from './Canvas';
+import { watchTouched } from './commands/touched';
 import { EditorProvider, useEditor, useEditorApi, useEditorEnv } from './context';
 import type { EditorEnv } from './env';
 import { listenForKeys } from './keyboard';
-import type { Editor as EditorStore } from './store';
+import { els, type Editor as EditorStore } from './store';
 import { Panels } from './ui/panels';
 import { BoardMenu } from './ui/shell/BoardMenu';
 import { Chips } from './ui/shell/Chips';
 import { ShellDialogs } from './ui/shell/Dialogs';
 import { registerSurface } from './ui/shell/flip';
+import { unfollow } from './ui/shell/peer-follow';
 import { Hint } from './ui/shell/Hint';
 import { openWell } from './ui/shell/open-well';
 import { PhoneBar } from './ui/shell/PhoneBar';
@@ -24,6 +26,7 @@ import { StartHere } from './ui/shell/StartHere';
 import { StylePanel } from './ui/shell/StylePanel';
 import { Toolbar } from './ui/shell/Toolbar';
 import { EmbedBar, EndBar, StartBar, type Size } from './ui/shell/TopBar';
+import { CommandButton } from './ui/shell/use-command';
 import { ZoomIsland } from './ui/shell/ZoomIsland';
 import s from './Editor.module.css';
 
@@ -85,8 +88,10 @@ function Frame({ readOnly, embed }: { readOnly: boolean; embed: boolean }) {
   }, [editor, readOnly]);
 
   useEffect(() => registerSurface(editor, surface.current!), [editor]);
+  useEffect(() => watchTouched(editor, surface.current!), [editor]);
   useEffect(() => openWell(editor), [editor]);
   useEffect(() => watchPrint(editor), [editor]);
+  useEffect(() => unfollow, [editor]);
   useEffect(() => listenForKeys(editor, () => latest.current, { embed }), [editor, embed]);
 
   // The first picture uses the real fonts, so that no word changes its place. A slow network does not hold it back for long.
@@ -94,12 +99,12 @@ function Frame({ readOnly, embed }: { readOnly: boolean; embed: boolean }) {
     let live = true;
     const show = () => live && setReady(true);
     const timer = setTimeout(show, 900);
-    void loadFonts().then(show, show);
+    void loadFonts(rareFontsIn(els(editor.getState()))).then(show, show);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, []);
+  }, [editor]);
 
   useEffect(() => {
     if (!size) return;
@@ -150,6 +155,12 @@ function Bars({ size, readOnly }: { size: Size; readOnly: boolean }) {
       {!readOnly && !phone && <StylePanel className={s.style} />}
       {!readOnly && size === 'm' && <Toolbar className={s.tools} />}
       {!readOnly && phone && <PhoneBar />}
+      {/* Readers have no tools at the bottom, but a wide board opens so close that they need the way back to all of it. */}
+      {readOnly && phone && (
+        <Island className={s.whole}>
+          <CommandButton id="fit-all" side="top" />
+        </Island>
+      )}
       {wide && <Hint className={s.hint} />}
       {!phone && <ZoomIsland className={cx(s.zoom, size === 'm' && !readOnly && s.raised)} />}
       <Chips className={s.chips} />

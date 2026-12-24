@@ -61,11 +61,15 @@ export function CommandButton({ id, icon, label, side, className, hide }: Comman
   );
 }
 
-/** Command ids, '-' for a line between groups, a command under a shorter name, or a submenu. */
+/**
+ * Command ids, '-' for a line between groups, a command under another name, or a
+ * submenu. `action` is for a name that says what a click does, such as "Unlock":
+ * with a check mark it would read as something that is on.
+ */
 export type MenuEntry =
   | string
   | { id: string; ar: string; en: string; icon?: ReactNode; items: readonly MenuEntry[] }
-  | { id: string; ar: string; en: string; items?: undefined };
+  | { id: string; ar: string; en: string; icon?: ReactNode; action?: boolean; items?: undefined };
 
 const LINE: MenuItem = { separator: true };
 /** Nobody has keys to press where a finger is the pointer. */
@@ -80,17 +84,18 @@ export function menuItems(entries: readonly MenuEntry[], editor: Editor, env: Ed
       const inner = menuItems(entry.items, editor, env, lang, o);
       return inner.length ? [{ id: entry.id, label: entry[lang], icon: entry.icon, items: inner }] : [];
     }
+    const own = typeof entry === 'string' ? null : entry;
     const id = typeof entry === 'string' ? entry : entry.id;
     const command = commandById(id);
     const enabled = runnable(command, editor, env);
     if (!offered(command, editor, env) || (o.hideDisabled && !enabled)) return [];
     return [{
       id,
-      label: typeof entry === 'string' ? command.title[lang] : entry[lang],
-      icon: hasIcon(id) ? <CommandIcon id={id} /> : undefined,
+      label: (own ?? command.title)[lang],
+      icon: own?.icon ?? (hasIcon(id) ? <CommandIcon id={id} /> : undefined),
       shortcut: command.shortcuts?.[0] && hasKeys() ? formatShortcut(command.shortcuts[0]) : undefined,
-      danger: id === 'delete',
-      checked: command.checked?.(editor, env),
+      danger: /(^|-)delete$/.test(id),
+      checked: own?.action ? undefined : command.checked?.(editor, env),
       disabled: !enabled,
       onSelect: () => void runCommand(id, editor, env),
     }];

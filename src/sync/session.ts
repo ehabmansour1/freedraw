@@ -6,9 +6,10 @@ import { listen, tell, type Message } from './channel';
 import { DeviceVault, NewerSchemaError, readBoard } from './idb';
 import { watchPage } from './page';
 import { PictureLoader, picturesIn } from './pictures';
-import { findPlace, nowStored, rowsFromEditor, type Place, type Wanted } from './places';
+import { findPlace, keepInMemory, nowStored, rowsFromEditor, type Place, type Wanted } from './places';
 import { Portrait } from './portrait';
 import { Remote } from './remote';
+import { retryRefused } from './replica';
 import { Shelter } from './shelter';
 import { isUnsent, type StoredBoard } from './slice';
 import { samePeers, Speaker } from './speaker';
@@ -36,6 +37,8 @@ export interface SyncHandle {
   /** Writes to the device and then tries to reach the server at once, whatever stopped it before. */
   flush(): Promise<void>;
   detach(): Promise<void>;
+  /** False: going to another page would lose something, so ask first. What only waits to be stored is stored by detach(). */
+  mayClose(): boolean;
   /** Base-space position of the pointer, null when it left the board. */
   sendCursor(p: Pt | null): void;
   /** Name others see from now on. */
@@ -54,6 +57,7 @@ export async function attachSync(editor: Editor, o: SyncOptions): Promise<SyncHa
   const elements = (await place.vault.update('all', (s) => [...s.els.values()])) ?? [];
   const files = await place.vault.files(picturesIn(elements));
   const { title, settings } = place.board;
+  o.signal?.throwIfAborted();
   editor.getState().load({ format: 'freedraw', v: 1, title, settings, elements, files: Object.fromEntries(files.map((f) => [f.id, f])) });
   return new Session(editor, place, o);
 }
@@ -78,6 +82,8 @@ class Session implements SyncHandle {
   private pointerDown = false;
   private commitTimer?: ReturnType<typeof setTimeout>;
   private committedAt = 0;
+  /** How long the last commit took. */
+  private took = 0;
   private hiddenAt = 0;
   private deviceTried = 0;
 
@@ -88,11 +94,14 @@ class Session implements SyncHandle {
   ) {
     this.board = place.board;
     this.device = place.device;
-    if (place.device === 'lost' && place.vault instanceof MemoryVault) this.shelter = new Shelter(place.vault);
+    if (place.device === 'lost' && place.vault instanceof MemoryVault) this.shelter = Shelter.of(place.vault);
     this.name = o.user?.name ?? '';
     this.tab = new Tab(editor, place.vault, this.held);
     const { role, shareMode } = place.board;
-    this.net = { reach: 'ok', stop: null, unsent: isUnsent(place.board), refused: { invalid: 0, limit: 0 }, role, shareMode, peers: [] };
+    const unsent = isUnsent(place.board);
+    // What was drawn before the link became one for looking only is still nowhere else.
+    const stop = role === 'view' && unsent ? 'read_only' : null;
+    this.net = { reach: 'ok', stop, unsent, refused: { invalid: 0, limit: 0 }, role, shareMode, peers: [] };
     this.portrait = this.sitForPortrait();
     this.connect();
     this.current = this.describe();
@@ -182,7 +191,7 @@ class Session implements SyncHandle {
       active: () => this.speaker?.wake(false),
       arrive: () => this.speaker?.wake(true),
       online: () => void this.speaker?.again(),
-      leave: () => void this.leave(),
+      leave: (closing) => void this.leave(closing),
       comeBack: () => this.comeBack(),
       mayClose: () => {
         const safe = this.isSafe();
@@ -194,8 +203,9 @@ class Session implements SyncHandle {
     signal.addEventListener('abort', () => stops.forEach((stop) => stop()));
   }
 
-  /** Is everything in a place that survives this page? */
-  private isSafe = () => !this.tab.dirty() && (this.device === 'ok' || (this.speaker !== null && !this.net.unsent));
+  /** What is stored in this browser, or has reached the server, survives this page. */
+  mayClose = () => !(this.tab.vault instanceof MemoryVault) || (this.speaker !== null && !this.net.unsent && !this.tab.dirty());
+  private isSafe = () => !this.tab.dirty() && this.mayClose();
 
   /** Somebody is dragging it or typing in it here, so it must not change under their hands. */
   private held = (id: string): boolean => {
@@ -208,7 +218,9 @@ class Session implements SyncHandle {
     if (s.selection !== before.selection) this.speaker?.selected();
     if (s.base === before.base && s.title === before.title && s.settings === before.settings && s.files === before.files) return;
     if (this.commitTimer) return;
-    const wait = this.pointerDown || s.editing ? Math.max(0, this.committedAt + DRAWING_COMMIT - Date.now()) : 0;
+    // Thousands of elements that are dragged together take long to write, so that happens seldom until they are dropped.
+    const pace = Math.min(5_000, Math.max(DRAWING_COMMIT, this.took * 20));
+    const wait = this.pointerDown || s.editing ? Math.max(0, this.committedAt + pace - Date.now()) : 0;
     this.commitTimer = setTimeout(() => void this.commit(), wait);
   };
 
@@ -233,11 +245,12 @@ class Session implements SyncHandle {
     if (this.net.stop === 'signed_out' && account && !expired && scopeOf(account) === this.board.scope) void this.speaker?.again();
   };
 
-  private async leave() {
+  private async leave(closing: boolean) {
     this.hiddenAt ||= Date.now();
-    await this.commit();
     const { speaker } = this;
     if (speaker) speaker.remote.leaving = true;
+    if (closing) speaker?.farewell();
+    await this.commit();
     await speaker?.run(false);
     await this.portrait.make(true);
     // Another tab may take over. This one asks for its turn when it is shown again.
@@ -262,6 +275,7 @@ class Session implements SyncHandle {
     this.committedAt = Date.now();
     try {
       const changed = await this.tab.commit();
+      this.took = Date.now() - this.committedAt;
       if (changed) this.stored(changed);
       else if (this.tab.dirty() && !this.commitTimer) await this.vanished();
     } catch (error) {
@@ -312,6 +326,8 @@ class Session implements SyncHandle {
     this.shelter = Shelter.open(rows, this.editor, this.board);
     await this.useMemory(this.shelter.vault, true);
     this.device = error instanceof NewerSchemaError ? 'newer' : 'lost';
+    // Somebody who leaves the board all the same finds it again, as long as this page is open.
+    if (this.device === 'lost') keepInMemory(this.shelter.vault);
     this.deviceTried = Date.now();
     this.takeTurn();
     this.setNet({});
@@ -361,7 +377,7 @@ class Session implements SyncHandle {
     }
     this.shelter = null;
     this.device = 'ok';
-    nowStored(this.board.id);
+    nowStored(this.board.key);
     return true;
   }
 
@@ -423,7 +439,14 @@ class Session implements SyncHandle {
   async flush() {
     if (this.device === 'lost') await this.regainDevice();
     await this.commit();
-    await this.speaker?.again();
+    // Room may have come from another board, a version or a picture, of which this board hears nothing.
+    if (this.speaker) await this.tab.vault.update('unsent', retryRefused).catch(() => null);
+    const { speaker } = this;
+    await speaker?.again();
+    if (!speaker || speaker.leads) return;
+    // Another window speaks for this board. Asked, it sends at once and tells how that went.
+    tell({ type: 'ask', key: this.board.key }, this.hear);
+    for (let i = 0; i < 30 && this.net.unsent && !this.net.stop; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   }
 
   async detach() {
@@ -432,6 +455,7 @@ class Session implements SyncHandle {
     await this.commit();
     this.closed = true;
     const { speaker, portrait } = this;
+    if (speaker) speaker.remote.leaving = true;
     // The page may go on to another board; the rest finishes behind its back.
     void (async () => {
       await speaker?.run(false);

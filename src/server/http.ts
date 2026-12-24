@@ -9,16 +9,25 @@ import { describeError, safePath } from './log';
 const failure = (status: number, error: ApiErrorCode) => json({ error }, status);
 
 /** Answers are personal or change at once, so nothing may keep them unless a handler says so. */
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' };
+
 export function json(body: unknown, status = 200): Response {
   return rawJson(JSON.stringify(body), status);
 }
 
 /** For a body that is JSON already, such as a board of stored elements. */
 export function rawJson(body: string, status = 200): Response {
-  return new Response(body, {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' },
-  });
+  return new Response(body, { status, headers: JSON_HEADERS });
+}
+
+/**
+ * For JSON that is stored gzipped. It is unpacked while it is sent, because the
+ * hosting refuses finished answers over 4.5 MB, but not streams. Sending it
+ * packed is no way: Next removes Content-Encoding from what a route returns.
+ */
+export function streamJson(gzipped: Uint8Array<ArrayBuffer>): Response {
+  const body = new Blob([gzipped]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(body, { headers: JSON_HEADERS });
 }
 
 export function image(data: Uint8Array<ArrayBuffer>, mime: string, cache: string): Response {

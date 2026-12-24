@@ -1,14 +1,17 @@
+import { myTurn } from '@/components/turns';
 import { loadFonts } from '@/engine/text';
-import type { Scene } from '@/engine/types';
+import type { FontKey, Scene } from '@/engine/types';
 import type { Template } from './types';
 
 /** The template gallery: names here, drawings in their own files, loaded one by one. */
 
 export type { Template, TemplateCategory } from './types';
 
-/** Boxes are sized by their text, so the fonts have to be there first. */
-const load = (content: () => Promise<{ build(): Scene }>) => async () => {
-  const [{ build }] = await Promise.all([content(), loadFonts()]);
+/** Boxes are sized by their text, so the fonts have to be there first: the everyday ones and those named here. */
+const load = (content: () => Promise<{ build(): Scene }>, fonts: readonly FontKey[] = []) => async () => {
+  const [{ build }] = await Promise.all([content(), loadFonts(fonts)]);
+  // Measuring takes a while on a phone, and a gallery asks for many drawings at once.
+  await myTurn();
   return build();
 };
 
@@ -102,7 +105,7 @@ export const TEMPLATES: Template[] = [
     name: { ar: 'ملاحظات كورنيل', en: 'Cornell notes' },
     description: { ar: 'صفحة مسطّرة للأسئلة والملاحظات والخلاصة.', en: 'A lined page for questions, notes and a summary.' },
     category: 'teaching',
-    build: load(() => import('./content/cornell')),
+    build: load(() => import('./content/cornell'), ['pen']),
   },
   {
     id: 'calligraphy',

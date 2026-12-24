@@ -48,10 +48,10 @@ function Questions({ questions }: { questions: ReturnType<typeof messages.get>['
       onClose={() => q.answer(false)}
       footer={
         <>
-          <Button autoFocus={q.danger} onClick={() => q.answer(false)}>
+          <Button autoFocus={q.danger || q.careful} onClick={() => q.answer(false)}>
             {q.cancel ?? t('إلغاء', 'Cancel')}
           </Button>
-          <Button variant={q.danger ? 'danger' : 'primary'} autoFocus={!q.danger} onClick={() => q.answer(true)}>
+          <Button variant={q.danger ? 'danger' : 'primary'} autoFocus={!q.danger && !q.careful} onClick={() => q.answer(true)}>
             {q.confirm}
           </Button>
         </>

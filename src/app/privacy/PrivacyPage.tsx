@@ -4,13 +4,15 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button, Logo, SketchBox } from '@/components';
 import { formatDate, useI18n } from '@/i18n';
+import { usePageTitle } from '@/site/use-page-title';
 import s from './privacy.module.css';
 
 /** The day this text last changed. It describes what the code does, so both change together. */
-const UPDATED = new Date('2026-12-23T12:00:00Z');
+const UPDATED = new Date('2026-12-24T12:00:00Z');
 
 export function PrivacyPage() {
   const { t, lang, setLang } = useI18n();
+  usePageTitle(t('الخصوصية', 'Privacy'));
   return (
     <div className={`paper ${s.page}`}>
       <header className={s.header}>
@@ -47,7 +49,7 @@ export function PrivacyPage() {
           <ul>
             <li>
               {t(
-                'بريدك واسمك. كلمة المرور ورمز الاستعادة لا نحفظهما كما هما، بل بصمة مشفّرة لا يمكن قراءتهما منها. إن دخلت بحساب Google وصلنا منه اسمك وبريدك.',
+                'بريدك واسمك. كلمة المرور ورمز الاسترداد لا نحفظهما كما هما، بل بصمة مشفّرة لا يمكن قراءتهما منها. إن دخلت بحساب Google وصلنا منه اسمك وبريدك.',
                 'Your email and name. Your password and recovery code are stored only as hashes that cannot be turned back. If you sign in with Google, it gives us your name and email.',
               )}
             </li>
@@ -69,8 +71,8 @@ export function PrivacyPage() {
         <Section title={t('إن شاركت لوحة', 'If you share a board')}>
           <p>
             {t(
-              'كل من لديه الرابط يستطيع فتح اللوحة، والتعديل عليها إن سمحت بذلك، من غير حساب. يرى اسمك وصورة مصغّرة من اللوحة، ويستطيع تمرير الرابط إلى غيره. أوقف المشاركة فيتوقف الرابط فورًا، لكن من نسخ شيئًا قبل ذلك تبقى نسخته لديه.',
-              'Anyone who has the link can open the board without an account, and edit it if you allowed that. They see your name and a small picture of the board, and can pass the link on. Stop sharing and the link stops working at once, but copies made before that stay with whoever made them.',
+              'كل من لديه الرابط يستطيع فتح اللوحة، والتعديل عليها إن سمحت بذلك، من غير حساب. يرى اسمك، أو أول بريدك إن لم تكتب اسمًا، وصورة مصغّرة من اللوحة، ويستطيع تمرير الرابط إلى غيره. أوقف المشاركة فيتوقف الرابط فورًا، لكن من نسخ شيئًا قبل ذلك تبقى نسخته لديه.',
+              'Anyone who has the link can open the board without an account, and edit it if you allowed that. They see your name, or the first part of your email if you gave none, and a small picture of the board, and can pass the link on. Stop sharing and the link stops working at once, but copies made before that stay with whoever made them.',
             )}
           </p>
           <p>
@@ -129,7 +131,7 @@ export function PrivacyPage() {
 
         <p className={s.updated}>
           {t('آخر تحديث: ', 'Last updated: ')}
-          <time dateTime="2026-12-23">{formatDate(UPDATED, lang)}</time>
+          <time dateTime="2026-12-24">{formatDate(UPDATED, lang)}</time>
         </p>
       </main>
     </div>

@@ -111,7 +111,20 @@ function zoom(f,px,py){
 const middle=function(f){zoom(f,W()/2,H()/2)};
 function pan(dx,dy){at={k:at.k,x:at.x-dx/at.k,y:at.y-dy/at.k};show()}
 
+/* The lines of the element under the pointer, or of the one that was tapped, stand out: that is how one follows a path. */
+const THICK=1.8;
+let lit=null;
+function light(target){
+  const node=target&&target.closest?target.closest('[data-node]'):null,next=node?node.dataset.node:null;
+  if(next===lit)return;
+  const each=function(n,f){if(n!==null)svg.querySelectorAll('[data-ends~="'+n+'"] path[stroke]').forEach(f)};
+  each(lit,function(p){p.style.strokeWidth=''});
+  each(next,function(p){p.style.strokeWidth=p.getAttribute('stroke-width')*THICK});
+  lit=next;
+}
+
 function setLang(next,save){
+  light(null);
   if(next!==lang){at.x=-(at.x+W()/at.k);lang=next}
   if(save)try{localStorage.setItem(KEY,lang)}catch(e){/* private mode */}
   const t=UI[lang],coarse=matchMedia('(pointer:coarse)').matches;
@@ -167,7 +180,11 @@ function up(e){
 }
 svg.addEventListener('pointerup',up);
 svg.addEventListener('pointercancel',up);
-svg.addEventListener('click',function(e){if(moved)e.preventDefault()},true);
+svg.addEventListener('click',function(e){if(moved)e.preventDefault();else light(e.target)},true);
+/* A finger does not rest on anything, it taps. */
+svg.addEventListener('pointerover',function(e){if(e.pointerType!=='touch'&&!moved)light(e.target)});
+svg.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')light(null)});
+svg.addEventListener('focusin',function(e){light(e.target)});
 svg.addEventListener('dragstart',function(e){e.preventDefault()});
 
 const STEP=80;
@@ -194,7 +211,7 @@ addEventListener('resize',function(){
   at.x+=(last[0]-W())/2/at.k;at.y+=(last[1]-H())/2/at.k;last=[W(),H()];show();
 });
 addEventListener('beforeprint',function(){
-  printing=true;const b=box();
+  light(null);printing=true;const b=box();
   svg.setAttribute('viewBox',[b.x,b.y,b.w,b.h].join(' '));
 });
 addEventListener('afterprint',function(){printing=false;show()});

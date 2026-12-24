@@ -193,9 +193,34 @@
   color: #ffd43b;
 }
 
-/* Pictures are drawn on white paper, and too bright for a dark desk. */
+/* Pictures are drawn on white paper. On a dark desk light and dark change places, and what was
+   white shows the paper of the theme. */
 [data-theme='dark'] .sheet:has(img),
 [data-theme='chalk'] .sheet:has(img) {
+  background: var(--island);
+}
+
+[data-theme='dark'] .sheet img,
+[data-theme='chalk'] .sheet img {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
+/* Hidden for the moment until it is known what they show, or they would flash. */
+[data-theme='dark'] .sheet img:not(.drawing, .photo),
+[data-theme='chalk'] .sheet img:not(.drawing, .photo) {
+  opacity: 0;
+}
+
+/* A photo would become a negative: it stays on white paper, a little darker. */
+[data-theme='dark'] .sheet:has(.photo),
+[data-theme='chalk'] .sheet:has(.photo) {
   background: #ffffff;
   filter: brightness(0.86);
+}
+
+[data-theme='dark'] .sheet .photo,
+[data-theme='chalk'] .sheet .photo {
+  filter: none;
+  mix-blend-mode: normal;
 }

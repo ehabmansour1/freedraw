@@ -1,7 +1,7 @@
 import { api, type Refusal } from './api';
 import { Link } from './link';
 import { boardPath, sendPictures, type Address } from './pictures';
-import type { DrawingMeta, SyncResponse } from './types';
+import type { DrawingMeta, SyncRequest, SyncResponse } from './types';
 import type { Vault } from './vault';
 
 /** One board on the server, seen from one copy of it on this device. */
@@ -18,10 +18,10 @@ export class Remote {
   constructor(
     private vault: Vault,
     readonly at: Address,
+    signal?: AbortSignal,
   ) {
-    this.link = new Link(vault, (body) =>
-      api<SyncResponse>('POST', `${boardPath(at)}/sync`, { body, token: at.token, leaving: this.leaving }),
-    );
+    const send = (body: SyncRequest) => api<SyncResponse>('POST', `${boardPath(at)}/sync`, { body, token: at.token, leaving: this.leaving, signal });
+    this.link = new Link(vault, send, signal);
   }
 
   use(vault: Vault) {

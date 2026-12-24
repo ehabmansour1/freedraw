@@ -89,7 +89,7 @@ export interface SyncRequest {
 
 /**
  * invalid: breaks the element rules and will not be accepted as it is.
- * limit: the board has no room for another element.
+ * limit: the board or its owner's account has no room for it, by number or by bytes.
  */
 export type RejectCode = 'invalid' | 'limit';
 

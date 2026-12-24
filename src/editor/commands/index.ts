@@ -5,6 +5,7 @@ import { BOARD_COMMANDS, HELP_COMMANDS, PRESENT_COMMANDS } from './board';
 import { EDIT_COMMANDS } from './edit';
 import { EXPORT_COMMANDS } from './export';
 import { INSERT_COMMANDS } from './insert';
+import { PART_COMMANDS } from './parts';
 import { TOOL_COMMANDS } from './tools';
 import type { Command } from './types';
 import { VIEW_COMMANDS } from './view';
@@ -16,6 +17,7 @@ export { formatShortcut } from './shortcuts';
 export const COMMANDS: readonly Command[] = [
   ...TOOL_COMMANDS,
   ...EDIT_COMMANDS,
+  ...PART_COMMANDS,
   ...ARRANGE_COMMANDS,
   ...INSERT_COMMANDS,
   ...VIEW_COMMANDS,

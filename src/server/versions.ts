@@ -1,15 +1,15 @@
 import { promisify } from 'node:util';
-import { gunzip, gzip } from 'node:zlib';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { gzip } from 'node:zlib';
+import { and, count, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { VersionMeta } from '@/sync/types';
 import type { Board } from './access';
-import { getDb, type Db } from './db';
+import { getDb, type Db, type Statement } from './db';
 import { HttpError } from './errors';
-import { KEEP_SNAPSHOTS, MAX_NAMED_VERSIONS } from './limits';
+import { MAX_NAMED_VERSIONS } from './limits';
 import { drawing, element, version } from './schema';
+import { limitStatement, withRoom } from './storage';
 
 const zip = promisify(gzip);
-const unzip = promisify(gunzip);
 
 export const newVersionId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
@@ -52,51 +52,78 @@ export async function listVersions(boardId: string): Promise<VersionMeta[]> {
 /** Keeps the board as it is now under a name. Named versions are never cleaned up. */
 export async function saveVersion(board: Board, name: string): Promise<VersionMeta> {
   const db = await getDb();
+  // Asked before the board is read and packed, which takes long for a big one.
+  const [{ named }] = await db
+    .select({ named: count() })
+    .from(version)
+    .where(and(eq(version.drawingId, board.id), isNotNull(version.name)));
+  if (named >= MAX_NAMED_VERSIONS) throw new HttpError(413, 'limit');
   const rows = await db
     .select({ data: element.data })
     .from(element)
     .where(and(eq(element.drawingId, board.id), eq(element.deleted, false)));
   const { data, files } = await pack(board, rows);
   const meta = { id: newVersionId(), name, rev: board.rev, count: rows.length, createdAt: Date.now() };
-  const saved = await db.run(sql`
-    insert into ${version} (id, drawing_id, name, rev, count, created_at, files, data)
-    select ${meta.id}, ${board.id}, ${name}, ${meta.rev}, ${meta.count}, ${meta.createdAt}, ${JSON.stringify(files)}, ${data}
-    where (select count(*) from ${version} where drawing_id = ${board.id} and name is not null) < ${MAX_NAMED_VERSIONS}`);
+  const free = sql`(select count(*) from ${version} where drawing_id = ${board.id} and name is not null) < ${MAX_NAMED_VERSIONS}`;
+  const [, , saved] = await withRoom(board.id, () =>
+    db.batch([
+      db.run(sql`update ${drawing} set bytes = bytes + ${data.length} where id = ${board.id} and ${free}`),
+      limitStatement(db, board.id, 0, free),
+      db.run(sql`
+        insert into ${version} (id, drawing_id, name, rev, count, created_at, files, data)
+        select ${meta.id}, ${board.id}, ${name}, ${meta.rev}, ${meta.count}, ${meta.createdAt}, ${JSON.stringify(files)}, ${data}
+        where ${free}`),
+    ]),
+  );
   if (!saved.rowsAffected) throw new HttpError(413, 'limit');
   return meta;
 }
 
-/** The stored VersionContent as JSON text. */
-export async function readVersion(boardId: string, versionId: string): Promise<string> {
+/** Deletes a named version. The automatic ones make room by themselves. */
+export async function removeVersion(boardId: string, versionId: string): Promise<void> {
+  const db = await getDb();
+  const it = and(eq(version.id, versionId), eq(version.drawingId, boardId), isNotNull(version.name));
+  const [, gone] = await db.batch([
+    db
+      .update(drawing)
+      .set({ bytes: sql`${drawing.bytes} - coalesce((select length(${version.data}) from ${version} where ${it}), 0)` })
+      .where(eq(drawing.id, boardId)),
+    db.delete(version).where(it).returning({ id: version.id }),
+  ]);
+  if (!gone.length) throw new HttpError(404, 'not_found');
+}
+
+/** The stored VersionContent as gzipped JSON. */
+export async function readVersion(boardId: string, versionId: string): Promise<Uint8Array<ArrayBuffer>> {
   const db = await getDb();
   const [row] = await db
     .select({ data: version.data })
     .from(version)
     .where(and(eq(version.id, versionId), eq(version.drawingId, boardId)));
   if (!row) throw new HttpError(404, 'not_found');
-  return (await unzip(row.data)).toString('utf8');
+  return new Uint8Array(row.data);
 }
 
 /**
- * Statements that keep the state from before a push as an automatic version and
- * drop the oldest ones. `snapshotAt` is compared again, so two pushes at the
- * same moment make one snapshot.
+ * Statements that keep the state from before a push as an automatic version.
+ * `snapshotAt` is compared again, so two pushes at the same moment make one
+ * snapshot. `spare`: bytes left. Counting them again is up to the caller.
  */
-export async function snapshotStatements(db: Db, board: Board, rows: { data: string }[], now: number) {
+export async function snapshotStatements(
+  db: Db, board: Board, rows: { data: string }[], spare: number, now: number,
+): Promise<Statement[]> {
   const due = and(eq(drawing.id, board.id), eq(drawing.snapshotAt, board.snapshotAt));
   const checked = db.update(drawing).set({ snapshotAt: now }).where(due);
   // An empty board is nothing to go back to.
   if (!rows.length) return [checked];
   const { data, files } = await pack(board, rows);
-  const automatic = sql`drawing_id = ${board.id} and name is null`;
+  // The drawing itself needs what is left more than its history does.
+  if (data.length > spare) return [checked];
   return [
     db.run(sql`
       insert into ${version} (id, drawing_id, name, rev, count, created_at, files, data)
       select ${newVersionId()}, id, null, ${board.rev}, ${rows.length}, ${board.updatedAt}, ${JSON.stringify(files)}, ${data}
       from ${drawing} where ${due}`),
     checked,
-    db.run(sql`
-      delete from ${version} where ${automatic} and id not in (
-        select id from ${version} where ${automatic} order by created_at desc, rev desc limit ${KEEP_SNAPSHOTS})`),
   ];
 }

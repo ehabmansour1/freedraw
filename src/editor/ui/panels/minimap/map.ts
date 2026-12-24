@@ -1,5 +1,5 @@
 import { unionBox } from '@/engine/geometry';
-import type { Box, Pt } from '@/engine/types';
+import type { Box, Camera, Pt } from '@/engine/types';
 import type { Size } from '../shared/camera';
 
 /** How the board is laid on the small map. */
@@ -12,6 +12,12 @@ export interface Placement {
 }
 
 const MARGIN = 8;
+
+/** Shows all of a drawing, however large. The board itself cannot be seen from so far away, so its cameras stop earlier. */
+export function mapCamera(content: Box, size: Size): Camera {
+  const z = Math.min(1, size.w / Math.max(1, content.w), size.h / Math.max(1, content.h));
+  return { x: content.x + (content.w - size.w / z) / 2, y: content.y + (content.h - size.h / z) / 2, z };
+}
 
 /** The map shows the drawing and also the view, so nobody gets lost beside the drawing. */
 export function placeMap(content: Box, view: Box, size: Size): Placement {

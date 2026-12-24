@@ -14,7 +14,7 @@ export function useBoardActions(o: { rename: (id: string) => void; share: (board
   const { t, lang } = useI18n();
   const router = useRouter();
 
-  const nameOf = (b: BoardItem) => b.title || t('لوحة بلا اسم', 'Untitled board');
+  const nameOf = (b: BoardItem) => b.title || t('لوحة بلا عنوان', 'Untitled board');
   const several = (list: BoardItem[], noun = BOARDS) => (list.length === 1 ? `«${nameOf(list[0])}»` : counted(list.length, lang, noun));
 
   /** Runs an action on every board. False when at least one of them failed. */
