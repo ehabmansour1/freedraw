@@ -7,6 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const other = process.env.BASE_URL;
 const baseURL = other ?? 'http://localhost:3100';
+/** GitHub offers the recordings of a public repository to everybody, and they hold every file of a page. */
+const givesFontAway = !baseURL.startsWith('http://localhost');
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -19,7 +21,8 @@ export default defineConfig({
   use: {
     baseURL,
     locale: 'ar',
-    trace: 'retain-on-failure',
+    trace: givesFontAway ? 'off' : 'retain-on-failure',
+    screenshot: givesFontAway ? 'only-on-failure' : 'off',
   },
   projects: [
     {

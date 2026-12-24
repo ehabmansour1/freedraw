@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { UI_FONT_FILES, UI_FONT_FOLDER } from '../../src/app/ui-font/files';
 import { startFakeSite } from '../helpers/fake-site';
 import { canvas, deleteAccount, drag, newBoard, newPerson, signUp, tool } from './helpers';
 
@@ -22,6 +24,22 @@ async function savedBoard(page: Page): Promise<void> {
   await drag(page, [-120, -60], [120, 60]);
   await sent;
 }
+
+test('is written in Thmanyah, which stays on this site @smoke', async ({ page, baseURL }) => {
+  // A copy of the repository does not have the files. The live site has to.
+  const here = baseURL!.startsWith('http://localhost');
+  test.skip(here && !UI_FONT_FILES.every((name) => existsSync(`${UI_FONT_FOLDER}/${name}`)), 'The font is not on this computer.');
+  const answers = new Map<string, string | undefined>();
+  page.on('response', (r) => void (r.url().includes('.woff2') && answers.set(new URL(r.url()).pathname, r.headers()['access-control-allow-origin'])));
+  await newBoard(page);
+  const family = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily.toLowerCase());
+  expect(await family('body')).toMatch(/^"?thmanyah/);
+  expect(await family('button')).toMatch(/^"?thmanyah/);
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.family === 'thmanyah' && f.status === 'loaded').length)).toBeGreaterThan(0);
+  const own = [...answers].filter(([path]) => /thmanyah/.test(path));
+  expect(own.length).toBeGreaterThan(0);
+  for (const [path, allowed] of own) expect([path, allowed]).not.toEqual([path, '*']);
+});
 
 test('names the tab in the language that was chosen', async ({ page }) => {
   await page.goto('/privacy');

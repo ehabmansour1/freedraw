@@ -230,6 +230,12 @@ export const file = sqliteTable(
   (t) => [primaryKey({ columns: [t.drawingId, t.id] })],
 );
 
+/** Files of the site itself that may not lie in the public repository, see scripts/ui-font.ts. */
+export const siteFile = sqliteTable('site_file', {
+  name: text('name').primaryKey(),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+});
+
 export const thumb = sqliteTable('thumb', {
   drawingId: text('drawing_id').primaryKey().references(() => drawing.id, { onDelete: 'cascade' }),
   mime: text('mime').notNull(),

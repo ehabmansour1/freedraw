@@ -255,6 +255,6 @@ npm run dev        # http://localhost:3100
 
 ## الرخصة
 
-الكود برخصة [MIT](LICENSE) © Ehab Mansour، وخطوط الموقع برخصة [SIL Open Font License](public/fonts/OFL.txt)، أما الخطوط التي يرسم بها الخادم وحده [فرخصها بجانبها](src/server/draw/fonts/LICENSES.txt).
+الكود برخصة [MIT](LICENSE) © Ehab Mansour، والواجهة مكتوبة بخط ثمانية، © شركة ثمانية للنشر والتوزيع، بإذن منها. وملفاته ليست في هذا المستودع، والنسخ التي تخلو منها تستخدم خط IBM Plex Sans Arabic. وخط IBM Plex Sans Arabic وخطوط الرسم برخصة [SIL Open Font License](public/fonts/OFL.txt)، أما الخطوط التي يرسم بها الخادم وحده [فرخصها بجانبها](src/server/draw/fonts/LICENSES.txt).
 
 </div>

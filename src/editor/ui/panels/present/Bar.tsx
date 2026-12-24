@@ -104,7 +104,12 @@ export function Clock({ timer }: { timer: Timer }) {
   return (
     <Island className={s.clock} data-over={over || undefined} role="timer" aria-label={t('الوقت المتبقي', 'Time left')}>
       <span className={s.time} dir="ltr">
-        {clockText(left)}
+        {/* The digits of Thmanyah differ in width. Each has a place of its own, or the clock would jump every second. */}
+        {[...clockText(left)].map((sign, i) => (
+          <span key={i} className={sign === ':' ? undefined : s.digit}>
+            {sign}
+          </span>
+        ))}
       </span>
       <span className="sr-only" aria-live="assertive">
         {over && t('انتهى الوقت', 'Time is up')}

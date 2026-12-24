@@ -39,8 +39,8 @@ wobbly double strokes, slanted hachure fills, slightly tilted notes, white
 floating *islands* (radius 10, `0 1px 5px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.05)`),
 Open Color pastels. Ink `#1e1e1e`, active `#e7f5ff` on `#1864ab`, hover `#f1f3f5`.
 The main button is a pill in the ink of the page. Interface, headings included:
-Thmanyah Sans where the device has it, otherwise IBM Plex Sans Arabic (the licence of
-Thmanyah does not allow serving its files). The name of the app and the drawings:
+Thmanyah Sans, otherwise IBM Plex Sans Arabic, see *The font of the interface* below.
+The name of the app and the drawings:
 Aref Ruqaa (Arabic) with Patrick Hand (Latin), and Tajawal for smaller text on a board.
 Tokens live in `src/app/globals.css`; components use CSS modules and tokens only.
 
@@ -294,6 +294,26 @@ versions and unused pictures.
 
 `npm run dev` needs no configuration: the database is `file:.data/dev.db`, created
 and migrated on start. `npm test` runs the unit tests, `npm run e2e` the browser tests.
+
+### The font of the interface
+
+Thmanyah may be used on the site with permission, but its files may not lie in a
+public repository. They wait in the table `site_file` of the site's database, where
+`npx tsx scripts/ui-font.ts <folder>` puts them once (with `TURSO_DATABASE_URL` and
+`TURSO_AUTH_TOKEN` of the site). `npm run vercel-build` fetches them
+into `src/app/ui-font/thmanyah` (ignored by Git), and `next.config.ts` then swaps
+`src/app/ui-font/index.ts` (Plex) for `thmanyah.ts`. The build packs them as they are:
+no subsets, no other format, and no permission for other sites to load them.
+CI and copies of the repository have no such files and use Plex. Tests of the live site
+keep no recordings, because GitHub would offer them for download with the font inside.
+
+### Files of the app
+
+Their addresses start with `/_next/static/immutable/`, as Vercel wants them, in every
+build. `public/sw.js` finds them by that name, and `offline.spec.ts` also runs on the
+live site: a worker that finds none of them still installs and still looks fine.
+
+### Deploying
 
 On Vercel only production builds migrate (`scripts/migrate.ts`). Previews use the same
 database as it is, so a new table or column goes live before the code that needs it is

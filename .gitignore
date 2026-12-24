@@ -43,6 +43,9 @@ next-env.d.ts
 .vercel
 .env*
 
+# may be used on the site, but not given away: see scripts/ui-font.ts
+/src/app/ui-font/thmanyah/
+
 # local data and test output
 /.data
 /test-results

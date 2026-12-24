@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { uiFont } from '@/app/ui-font';
 import { Toaster } from '@/components';
 import { I18nProvider } from '@/i18n';
 import { publicUrl } from '@/pwa/public-url';
@@ -38,7 +39,7 @@ d.dataset.theme=t||'light'}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" data-theme="light" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" data-theme="light" className={uiFont} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />
       </head>

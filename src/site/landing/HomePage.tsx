@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { preload } from 'react-dom';
+import { preloadUiFont } from '@/app/ui-font';
 import type { Lang } from '@/engine/types';
 import { publicUrl } from '@/pwa/public-url';
 import { Landing } from './Landing';
@@ -32,14 +32,8 @@ export const homeMetadata = (lang: Lang): Metadata => ({
   },
 });
 
-/* What the first screen is written with. */
-const FONTS: Record<Lang, string[]> = {
-  ar: ['arabic-700', 'arabic-400', 'arabic-500'],
-  en: ['latin-700', 'latin-400', 'latin-500'],
-};
-
 export function HomePage({ lang }: { lang: Lang }) {
-  for (const name of FONTS[lang]) preload(`/fonts/ibm-plex-sans-arabic-${name}-normal.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  preloadUiFont(lang);
   const site = publicUrl();
   const facts = {
     '@context': 'https://schema.org',

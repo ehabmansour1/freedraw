@@ -266,4 +266,4 @@ No ads, no trackers, no analytics. Without an account, drawings never leave the 
 
 ## License
 
-[MIT](LICENSE) © Ehab Mansour. The fonts (IBM Plex Sans Arabic, Aref Ruqaa, Tajawal, Amiri, Playpen Sans Arabic, Patrick Hand) come under the [SIL Open Font License](public/fonts/OFL.txt). The fonts that only the server draws with have their [licences beside them](src/server/draw/fonts/LICENSES.txt).
+[MIT](LICENSE) © Ehab Mansour. The interface is written in Thmanyah Sans, © thmanyah Publishing and Distribution, used with permission. Its files are not in this repository, and a copy without them uses IBM Plex Sans Arabic. IBM Plex Sans Arabic and the fonts of the drawings (Aref Ruqaa, Tajawal, Amiri, Playpen Sans Arabic, Patrick Hand) come under the [SIL Open Font License](public/fonts/OFL.txt). The fonts that only the server draws with have their [licences beside them](src/server/draw/fonts/LICENSES.txt).

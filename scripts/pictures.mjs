@@ -358,19 +358,13 @@ const PICTURES = {
       const large = await context.browser().newContext({ viewport: { width: 780, height: 1688 }, locale: 'ar' });
       const chatPage = await large.newPage();
       const chat = `<!doctype html><html lang="ar" dir="rtl"><meta name="viewport" content="width=device-width"><style>
-        @font-face{font-family:Plex;src:url(${BASE}/PLEX)}
+        @font-face{font-family:Plex;src:url(${BASE}/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2)}
         html{zoom:2}body{margin:0;padding:28px 16px;box-sizing:border-box;height:844px;display:flex;flex-direction:column;gap:20px;font:17px/1.7 Plex,sans-serif;color:#212529}
         p{margin:0}.me{align-self:flex-end;padding:10px 18px;border-radius:20px;background:#f1f3f5}iframe{width:100%;border:0;border-radius:14px}
         .box{margin-top:auto;padding:14px 18px;border:1px solid #ced4da;border-radius:26px;color:#868e96}</style>
         <p class="me">أرني لوحة طلب الإجازة</p><p>هذه لوحتك. قُدّم الطلب، وننتظر موافقة المدير.</p>
         <iframe id="view" sandbox="allow-scripts"></iframe><p>هل أضيف من ينوب عن الموظف؟</p><div class="box">اكتب رسالة</div></html>`;
-      const { font } = await page.evaluate(() => {
-        const rules = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } });
-        const face = rules.find((r) => r instanceof CSSFontFaceRule && /plex/i.test(r.style.fontFamily) && /arabic/i.test(r.cssText) && /400/.test(r.style.fontWeight));
-        return { font: face && new URL(/url\("?([^")]+)/.exec(face.cssText)[1], face.parentStyleSheet.href ?? location.href).pathname };
-      });
-      if (!font) throw new Error('The font of the site was not found');
-      await chatPage.route('http://localhost:4998/', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: chat.replace('/PLEX', font) }));
+      await chatPage.route('http://localhost:4998/', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: chat }));
       await chatPage.route('**/*.woff2', async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } });

@@ -1,5 +1,6 @@
 'use client';
 
+import { uiFont } from '@/app/ui-font';
 import { Button } from '@/components';
 import { I18nProvider, useI18n } from '@/i18n';
 import { useTheme } from '@/lib/theme';
@@ -9,7 +10,7 @@ import './globals.css';
 /** Replaces the whole document when the root layout itself fails, so it brings everything along. */
 export default function GlobalError() {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={uiFont} suppressHydrationWarning>
       <body>
         <I18nProvider>
           <Broken />

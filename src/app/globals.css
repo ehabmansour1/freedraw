@@ -26,8 +26,8 @@
   --r-control: 7px;
   --gap: 14px;
 
-  /* Thmanyah may not be served from here, so it is used where it is installed. Plex is its closest open relative. */
-  --font-ui: 'Thmanyah Sans', 'Thmanyah sans 1.2', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  /* Thmanyah from this site or from the device, see ui-font/. Plex is its closest open relative. */
+  --font-ui: var(--font-thmanyah, 'Thmanyah Sans'), 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
   /* The name of the app and whatever is drawn. */
   --font-hand: 'Patrick Hand', 'Aref Ruqaa', 'Tajawal', Tahoma, cursive;
   --font-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
-    "vercel-build": "tsx scripts/migrate.ts && next build",
+    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/ui-font.ts && next build",
     "start": "next start -p 3100",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",

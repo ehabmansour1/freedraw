@@ -1,4 +1,7 @@
+import { existsSync } from 'node:fs';
 import type { NextConfig } from 'next';
+import { UI_FONT_FILES, UI_FONT_FOLDER } from './src/app/ui-font/files';
+import { publicUrl } from './src/pwa/public-url';
 
 const dev = process.env.NODE_ENV !== 'production';
 
@@ -20,7 +23,13 @@ const csp = (ancestors: string) =>
     `frame-ancestors ${ancestors}`,
   ].join('; ');
 
+const hasUiFont = UI_FONT_FILES.every((name) => existsSync(`${UI_FONT_FOLDER}/${name}`));
+
 const nextConfig: NextConfig = {
+  turbopack: { resolveAlias: hasUiFont ? { '@/app/ui-font': './src/app/ui-font/thmanyah.ts' } : {} },
+  // Vercel decides this by itself, and it changes the addresses of all files. Other builds
+  // follow, so that the tests see what is live: public/sw.js looks for these addresses.
+  ...(process.env.VERCEL ? {} : { supportsImmutableAssets: true }),
   serverExternalPackages: ['@libsql/client', 'libsql', '@napi-rs/canvas'],
   // Boards are drawn on the server too, see src/server/draw/studio.ts. It reads these by path.
   outputFileTracingIncludes: Object.fromEntries(
@@ -49,6 +58,8 @@ const nextConfig: NextConfig = {
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
         ],
       },
+      // The font of the interface is for this site alone. Vercel would let every other one use it.
+      { source: '/_next/static/:file(.+\\.woff2)', headers: [{ key: 'Access-Control-Allow-Origin', value: publicUrl() }] },
       {
         source: '/fonts/:path*',
         headers: [

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,19 @@ describe('templates', () => {
   });
 });
 
+it('keeps the font of the interface out of the drawings', async () => {
+  const { fontStack } = await import('@/engine/text');
+  for (const font of ['hand', 'pen', 'sans', 'naskh', 'mono'] as const)
+    for (const lang of ['ar', 'en'] as const)
+      for (const role of ['head', 'body'] as const) expect(fontStack(font, lang, role)).not.toMatch(/thmanyah|inherit|var\(/i);
+});
+
+it('keeps the files of Thmanyah out of the repository, which is public', () => {
+  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' }).split('\n');
+  expect(files).toContain('src/app/ui-font/thmanyah.ts');
+  expect(files.filter((path) => /thmanyah.*\.(?:woff2?|[ot]tf)$/i.test(path))).toEqual([]);
+});
+
 describe('service worker', () => {
   const FONTS = readdirSync('public/fonts').filter((name) => name.endsWith('.woff2'));
   const LARGE = FONTS.filter((name) => /^(?:playpen|amiri)/.test(name)).map((name) => `/fonts/${name}`);
@@ -91,7 +105,7 @@ describe('service worker', () => {
     };
     const fetched = (path: string) => {
       requests.push(path);
-      const body = path.endsWith('.css') ? FONTS.map((name) => `url(/fonts/${name})`).join() : path.includes('.') ? 'bytes' : '/_next/static/chunks/style.css';
+      const body = path.endsWith('.css') ? FONTS.map((name) => `url(/fonts/${name})`).join() : path.includes('.') ? 'bytes' : '/_next/static/immutable/chunks/style.css';
       const response = new Response(body);
       Object.defineProperty(response, 'type', { value: 'basic' });
       return response;
