@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   applicationName: 'رسم حُر',
   appleWebApp: { capable: true, title: 'رسم حُر', statusBarStyle: 'default' },
   formatDetection: { telephone: false, email: false, address: false },
+  verification: { google: 'R78x2ldok2R9fJaz2sFjHQEnyGhyUybysT8Qr_VBOAE' },
 };
 
 export const viewport: Viewport = {
